@@ -7,7 +7,7 @@ $listener.Prefixes.Add("http://localhost:$Port/")
 $listener.Start()
 Write-Host "Neon Rush berjalan di http://localhost:$Port  (Ctrl+C untuk berhenti)"
 $types = @{ '.html'='text/html; charset=utf-8'; '.js'='text/javascript; charset=utf-8'; '.css'='text/css; charset=utf-8';
-  '.json'='application/json'; '.png'='image/png'; '.jpg'='image/jpeg'; '.svg'='image/svg+xml'; '.mp3'='audio/mpeg'; '.ogg'='audio/ogg'; '.md'='text/plain; charset=utf-8' }
+  '.json'='application/json'; '.png'='image/png'; '.jpg'='image/jpeg'; '.svg'='image/svg+xml'; '.mp3'='audio/mpeg'; '.ogg'='audio/ogg'; '.md'='text/plain; charset=utf-8'; '.webmanifest'='application/manifest+json'; '.webp'='image/webp' }
 try {
   while ($listener.IsListening) {
     $ctx = $listener.GetContext()

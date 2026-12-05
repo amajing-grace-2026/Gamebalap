@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Panduan Neon Rush</title>
+<meta name="description" content="Panduan bermain Neon Rush: kontrol, mode balap, garasi, peta Kota Malang, dan tips.">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<meta name="theme-color" content="#07050f">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --pink: #ff2bd6; --cyan: #00e5ff; --violet: #7a2cff; --lime: #7cff00; --amber: #ffb000; --bg: #07050f; --panel: #120c24; --line: rgba(255,255,255,.12); --text: #eae6ff; --muted: #a59dcc; }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body { margin: 0; background: radial-gradient(ellipse at 50% -10%, rgba(255,43,214,.22), transparent 55%), var(--bg); color: var(--text);
+    font: 500 17px/1.55 Rajdhani, 'Segoe UI', Arial, sans-serif; padding: 0 16px 60px; }
+  .wrap { max-width: 900px; margin: 0 auto; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 22px 0 8px; flex-wrap: wrap; }
+  .logo { font: 900 30px Orbitron, Arial, sans-serif; letter-spacing: .06em; color: #fff; text-shadow: 0 0 14px var(--pink); }
+  .logo span { color: var(--cyan); text-shadow: 0 0 14px var(--cyan); }
+  a.btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 10px; text-decoration: none; color: #fff;
+    background: linear-gradient(90deg, var(--pink), var(--violet)); font: 700 14px Orbitron, Arial, sans-serif; letter-spacing: .05em; }
+  h1 { font: 900 22px Orbitron, Arial, sans-serif; margin: 10px 0 4px; letter-spacing: .05em; }
+  .lead { color: var(--muted); margin: 0 0 18px; }
+  nav.toc { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 22px; }
+  nav.toc a { color: var(--text); text-decoration: none; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; font-size: 15px; }
+  nav.toc a:hover { border-color: var(--cyan); }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; margin: 0 0 16px; }
+  h2 { font: 700 17px Orbitron, Arial, sans-serif; letter-spacing: .05em; margin: 0 0 10px; color: #fff; }
+  h2 i { font-style: normal; color: var(--cyan); margin-right: 8px; }
+  p { margin: 6px 0; }
+  ul, ol { margin: 6px 0; padding-left: 22px; }
+  li { margin: 3px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  td:first-child { white-space: nowrap; width: 38%; }
+  kbd { display: inline-block; min-width: 26px; padding: 1px 7px; margin: 1px 2px; border-radius: 6px; border: 1px solid rgba(255,255,255,.25);
+    border-bottom-width: 3px; background: #1d1636; font: 700 13px Rajdhani, Arial, sans-serif; text-align: center; color: #fff; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; }
+  .card { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+  .card b { display: block; font-family: Orbitron, Arial, sans-serif; font-size: 13px; letter-spacing: .05em; margin-bottom: 4px; }
+  .c1 b { color: var(--amber); } .c2 b { color: var(--cyan); } .c3 b { color: var(--pink); } .c4 b { color: var(--lime); }
+  .tip { border-left: 3px solid var(--cyan); padding: 4px 0 4px 12px; color: #d7d2f3; }
+  .muted { color: var(--muted); font-size: 15px; }
+  footer { text-align: center; color: var(--muted); margin-top: 26px; font-size: 15px; }
+  footer img.brand { height: 19px; width: auto; vertical-align: -4px; margin: 0 4px; }
+  footer a { text-decoration: none; }
+  @media (max-width: 560px) { td:first-child { white-space: normal; width: 44%; } section { padding: 14px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo">NEON<span>RUSH</span></div>
+    <a class="btn" href="./">▶ Main Sekarang</a>
+  </header>
+
+  <h1>Panduan Bermain</h1>
+  <p class="lead">Semua yang perlu kamu tahu untuk mulai balapan: dari masuk akun sampai menaklukkan Tanjakan Tlogomas.</p>
+
+  <nav class="toc">
+    <a href="#mulai">Mulai</a><a href="#kontrol">Kontrol</a><a href="#mode">Mode balap</a><a href="#garasi">Garasi</a>
+    <a href="#peta">Peta</a><a href="#tips">Tips</a><a href="#simpan">Progres</a><a href="#instal">Instal</a>
+  </nav>
+
+  <section id="mulai">
+    <h2><i>01</i>Mulai bermain</h2>
+    <ol>
+      <li><b>Masuk / Daftar</b> dengan username & password, atau pilih <b>Main sebagai Tamu</b> (progres tamu tidak disimpan).</li>
+      <li>Pemain baru mendapat mobil pertama gratis, lalu muncul di depan <b>Garasi</b>.</li>
+      <li>Jelajahi kota dengan bebas. Pilar cahaya berwarna adalah <b>event balap</b>; dekati lalu tekan <kbd>E</kbd>.</li>
+      <li>Menang balapan memberi <b>uang</b> (untuk beli mobil & upgrade) dan <b>REP</b> (membuka event yang lebih sulit).</li>
+    </ol>
+  </section>
+
+  <section id="kontrol">
+    <h2><i>02</i>Kontrol</h2>
+    <table>
+      <tr><td><kbd>W</kbd> / <kbd>↑</kbd></td><td>Gas</td></tr>
+      <tr><td><kbd>S</kbd> / <kbd>↓</kbd></td><td>Rem / mundur</td></tr>
+      <tr><td><kbd>A</kbd> <kbd>D</kbd> / <kbd>←</kbd> <kbd>→</kbd></td><td>Setir</td></tr>
+      <tr><td><kbd>Spasi</kbd></td><td>Rem tangan (untuk drift)</td></tr>
+      <tr><td><kbd>Shift</kbd> / <kbd>N</kbd></td><td>Nitro</td></tr>
+      <tr><td><kbd>E</kbd> / <kbd>Q</kbd></td><td>Naik / turun gigi (transmisi manual & Drag). <kbd>E</kbd> juga untuk masuk event / garasi</td></tr>
+      <tr><td><kbd>C</kbd></td><td>Ganti kamera (dekat, jauh, kap mesin)</td></tr>
+      <tr><td><kbd>R</kbd></td><td>Kembalikan mobil ke jalan</td></tr>
+      <tr><td><kbd>M</kbd></td><td>Peta besar & daftar event (klik tempat untuk memasang GPS)</td></tr>
+      <tr><td><kbd>T</kbd></td><td>Lagu berikutnya</td></tr>
+      <tr><td><kbd>Esc</kbd> / <kbd>P</kbd></td><td>Menu jeda (pengaturan, simpan, keluar)</td></tr>
+    </table>
+    <p class="muted"><b>Gamepad</b> (Xbox/PS): RT gas, LT rem, A nitro, X rem tangan, RB/LB ganti gigi, Y kamera, Start menu.<br>
+      <b>HP / tablet</b>: tombol sentuh muncul otomatis di layar; grafis otomatis disetel ke "Rendah" agar lancar.</p>
+  </section>
+
+  <section id="mode">
+    <h2><i>03</i>Mode balap</h2>
+    <div class="grid">
+      <div class="card c1"><b>⟳ SIRKUIT</b>Beberapa putaran di lintasan tertutup. Finis pertama untuk menang.</div>
+      <div class="card c2"><b>➜ SPRINT</b>Dari titik A ke B secepatnya. Ikuti panah GPS di layar.</div>
+      <div class="card c3"><b>∿ DRIFT</b>Kumpulkan skor dengan menyamping. Drift panjang menaikkan pengali; menabrak menghanguskan rantai skor.</div>
+      <div class="card c4"><b>⇉ DRAG</b>Lurus adu cepat dengan transmisi manual. Kuncinya start sempurna & oper gigi tepat waktu.</div>
+    </div>
+    <p class="muted">Event terkunci butuh REP tertentu. Lihat semua event di peta (<kbd>M</kbd>).</p>
+  </section>
+
+  <section id="garasi">
+    <h2><i>04</i>Garasi, dealer & tuning</h2>
+    <ul>
+      <li><b>Dealer</b>: beli mobil baru (kelas D sampai S) atau jual mobil lama.</li>
+      <li><b>Performa</b>: 7 upgrade (mesin, turbo, nitro, ban, suspensi, bobot, transmisi), masing-masing 3 level.</li>
+      <li><b>Tampilan</b>: cat & finishing, velg, neon bawah, spoiler, body kit, vinyl, kaca film.</li>
+      <li><b>Studio Desain</b>: gambar livery sendiri atau impor gambar PNG/JPG, langsung terlihat di model 3D.</li>
+    </ul>
+  </section>
+
+  <section id="peta">
+    <h2><i>05</i>Peta: Neopolis & Kota Malang</h2>
+    <p>Pilih peta di <b>Menu → Pengaturan → Peta</b> (game akan dimuat ulang):</p>
+    <ul>
+      <li><b>Neopolis</b>: kota fiksi bergaya neon dengan terowongan dan bandara.</li>
+      <li><b>Kota Malang</b>: jalan, tikungan & tanjakan mengikuti peta asli. Mulai di Jl. Langsep, lewati Galunggung, Sumbersari, Dinoyo, sampai Tlogomas; juga Soekarno-Hatta, Panjaitan, Simpang Balapan, Jl. Ijen dan Kawi. HUD menampilkan nama jalan & ketinggian (m dpl).</li>
+    </ul>
+    <p class="muted">Event di Kota Malang: Sprint Soekarno-Hatta, Drag Besar Ijen, Sirkuit Kampus, Drift Soekarno-Hatta, Putaran Boulevard Ijen, dan Grand Final Tanjakan Tlogomas.</p>
+  </section>
+
+  <section id="tips">
+    <h2><i>06</i>Tips cepat</h2>
+    <p class="tip"><b>Drift:</b> masuk tikungan dengan kecepatan sedang → tekan <kbd>Spasi</kbd> sebentar sambil membelok → lepas, tahan gas, atur sudut dengan setir (setir berlawanan untuk keluar).</p>
+    <p class="tip"><b>Drag:</b> gas saat hitung mundur agar jarum RPM di zona hijau untuk START SEMPURNA, lalu oper gigi (<kbd>E</kbd>) saat lampu shift menyala hijau.</p>
+    <p class="tip"><b>Tanjakan:</b> di Kota Malang mobil melambat saat menanjak; simpan nitro untuk tanjakan Tlogomas.</p>
+    <p class="tip"><b>Nyasar?</b> Tekan <kbd>R</kbd> untuk kembali ke jalan, atau buka peta (<kbd>M</kbd>) dan pasang GPS.</p>
+    <p class="tip"><b>Lag?</b> Turunkan <b>Kualitas Grafis</b> ke "Rendah" di Pengaturan.</p>
+  </section>
+
+  <section id="simpan">
+    <h2><i>07</i>Progres & akun</h2>
+    <p>Progres (uang, REP, mobil, upgrade) tersimpan otomatis di akunmu. Akun tamu tidak disimpan. Gunakan <b>Menu → Simpan & ke Menu Awal</b> sebelum berganti akun.</p>
+  </section>
+
+  <section id="instal">
+    <h2><i>08</i>Instal di HP / komputer</h2>
+    <p>Tekan tombol <b>⬇ INSTAL GAME</b> di pojok kanan bawah layar awal. Setelah terpasang, Neon Rush bisa dibuka dari layar utama seperti aplikasi biasa.</p>
+    <ul class="muted">
+      <li><b>Chrome / Edge (Android & komputer):</b> tombol instal langsung memunculkan dialog pemasangan.</li>
+      <li><b>iPhone / iPad (Safari):</b> tombol Bagikan → "Tambah ke Layar Utama".</li>
+    </ul>
+  </section>
+
+  <footer>
+    Dibuat oleh <img class="brand" src="brand/amajing-labs-logo-kecil-gelap.svg" alt="Amajing Labs"> · <a href="https://forms.gle/fZAtNMCwKqhQhgpKA" target="_blank" rel="noopener" style="color:var(--cyan)">💬 Kirim masukan</a> · <a href="https://saweria.co/amajinglabs" target="_blank" rel="noopener" style="color:#ffcf6b">☕ Traktir kopi</a> · <a href="./" style="color:var(--cyan)">Kembali ke game</a>
+  </footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{
+  "name": "Neon Rush: Balap Jalanan Malam",
+  "short_name": "Neon Rush",
+  "description": "Game balap jalanan 3D di browser: jelajah kota, tuning, drift, drag, sirkuit dan sprint. Dibuat oleh Amajing Labs.",
+  "lang": "id",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": ["fullscreen", "standalone"],
+  "orientation": "landscape",
+  "background_color": "#07050f",
+  "theme_color": "#07050f",
+  "categories": ["games"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

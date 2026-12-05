@@ -17,6 +17,15 @@ window.GAME_CONFIG = {
   MUSIC_TRACKS: [
   ],
 
+  // 6) Link di footer layar awal ("Dibuat oleh Amajing Labs")
+  //    Kosongkan bila belum ada — tombolnya tetap tampil dan memberi tahu bahwa link belum diatur.
+  LINKS: {
+    FEEDBACK: "https://forms.gle/fZAtNMCwKqhQhgpKA", // formulir masukan Amajing Labs
+    GUIDE: "panduan.html", // halaman panduan bermain (sudah tersedia)
+    SAWERIA: "https://saweria.co/amajinglabs",
+    STUDIO: "",            // (opsional) situs Amajing Labs, dipakai saat logo diklik
+  },
+
   // 3) Uang awal pemain baru
   START_MONEY: 5000,
 

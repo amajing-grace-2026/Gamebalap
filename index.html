@@ -8,6 +8,13 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="css/style.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#07050f">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Neon Rush">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -39,6 +46,19 @@
       <p id="au-mode" class="mode"></p>
     </div>
   </div>
+  <!-- footer: dibuat oleh, masukan, panduan, Saweria, tombol instal -->
+  <footer class="site-foot" id="site-foot">
+    <a class="sf-brand" data-link="STUDIO" title="Amajing Labs">
+      <span>Dibuat oleh</span>
+      <img src="brand/amajing-labs-logo-kecil-gelap.svg" alt="Amajing Labs" width="116" height="21">
+    </a>
+    <nav class="sf-links">
+      <a data-link="FEEDBACK" target="_blank" rel="noopener">💬 Kirim masukan</a>
+      <a data-link="GUIDE" target="_blank" rel="noopener">📖 Panduan</a>
+      <a data-link="SAWERIA" target="_blank" rel="noopener" class="sf-saweria" title="Dukung lewat Saweria">☕ Traktir kopi · Saweria</a>
+    </nav>
+    <button class="btn sm sf-install" id="sf-install" type="button">⬇ INSTAL GAME</button>
+  </footer>
 </div>
 
 <!-- ============ PILIH MOBIL PERTAMA ============ -->
@@ -315,5 +335,6 @@
 <script src="js/designer.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
+<script src="js/footer.js"></script>
 </body>
 </html>
