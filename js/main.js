@@ -295,10 +295,10 @@ const Game = {
     if (this.gps.startsWith('poi:')) {
       const po = Landmarks.pois.find((q) => 'poi:' + q.id === this.gps);
       if (po && Math.hypot(po.x - this.player.x, po.z - this.player.z) < 18) { this.gps = null; UI.toast('Tiba di ' + po.label, 'good'); return null; }
-      return po ? { x: po.x, z: po.z } : null;
+      return po ? { x: po.x, z: po.z, name: po.label } : null;
     }
     const m =this.gps === 'garage' ? this.markers.find((k) => !k.ev) : this.markers.find((k) => k.ev && k.ev.id === this.gps);
-    return m ? { x: m.x, z: m.z } : null;
+    return m ? { x: m.x, z: m.z, name: m.ev ? m.ev.name : 'Garasi' } : null;
   },
 
   // ------------------------------------------------------------ balapan

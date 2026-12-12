@@ -36,6 +36,13 @@
         <button data-tab="login" class="active">MASUK</button>
         <button data-tab="register">DAFTAR</button>
       </div>
+      <div class="map-pick" id="au-map">
+        <span class="mp-title">PILIH KOTA</span>
+        <div class="mp-row">
+          <button type="button" data-map="neopolis"><b>NEOPOLIS</b><small>Kota awal · bandara & terowongan</small></button>
+          <button type="button" data-map="malang"><b>KOTA MALANG</b><small>Peta asli · Alun-Alun Merdeka</small></button>
+        </div>
+      </div>
       <label>Username <input id="au-user" maxlength="16" autocomplete="username" spellcheck="false"></label>
       <label>Password <input id="au-pass" type="password" autocomplete="current-password"></label>
       <label id="au-pass2-wrap" class="hidden">Ulangi Password <input id="au-pass2" type="password" autocomplete="new-password"></label>
@@ -95,7 +102,7 @@
     <canvas id="minimap" width="220" height="220"></canvas>
     <div class="music-now" id="hud-music"></div>
   </div>
-  <div id="gps"><div id="gps-arrow"><svg viewBox="0 0 40 64" width="34" height="54"><path d="M20 2 L37 58 L20 46 L3 58 Z" fill="#ffb000" stroke="#2a1600" stroke-width="3" stroke-linejoin="round"/><path d="M20 10 L20 42" stroke="#fff3c4" stroke-width="2.5" stroke-linecap="round" opacity="0.8"/></svg></div><small id="gps-dist"></small></div>
+  <div id="gps"><div id="gps-arrow"><svg viewBox="0 0 40 64" width="34" height="54"><path d="M20 2 L37 58 L20 46 L3 58 Z" fill="#ffb000" stroke="#2a1600" stroke-width="3" stroke-linejoin="round"/><path d="M20 10 L20 42" stroke="#fff3c4" stroke-width="2.5" stroke-linecap="round" opacity="0.8"/></svg></div><div id="gps-turn"></div><small id="gps-dist"></small></div>
   <div id="drift-box" class="hidden">
     <div class="drift-total"><small>SKOR DRIFT</small><b id="drift-total">0</b></div>
     <div class="drift-chain" id="drift-chain"></div>
@@ -333,6 +340,7 @@
 <script src="js/race.js"></script>
 <script src="js/showroom.js"></script>
 <script src="js/designer.js"></script>
+<script src="js/gps.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>
 <script src="js/footer.js"></script>

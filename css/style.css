@@ -135,6 +135,26 @@ input:focus, select:focus { border-color: var(--cyan); box-shadow: 0 0 0 2px rgb
 #gps-arrow { width: 34px; height: 54px; margin: 0 auto; filter: drop-shadow(0 0 6px rgba(255,176,0,0.9)); transition: transform 0.05s; transform-origin: 50% 55%; }
 #gps-arrow svg { display: block; }
 #gps small { font-family: 'Orbitron', sans-serif; font-size: 12px; color: #fff; }
+/* pilihan kota di layar awal */
+.map-pick { margin-bottom: 10px; }
+.map-pick .mp-title { display: block; font-family: 'Orbitron', sans-serif; font-size: 11px; letter-spacing: 2px; color: var(--muted); margin-bottom: 6px; }
+.mp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mp-row button { cursor: pointer; text-align: left; padding: 9px 10px; border-radius: 10px; border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04); color: var(--text); font-family: inherit; min-height: 54px; touch-action: manipulation; }
+.mp-row button b { display: block; font-family: 'Orbitron', sans-serif; font-size: 12px; letter-spacing: 1px; }
+.mp-row button small { display: block; font-size: 11px; color: var(--muted); margin-top: 3px; line-height: 1.25; }
+.mp-row button:hover { border-color: rgba(0, 229, 255, 0.6); }
+.mp-row button.active { border-color: var(--cyan); background: rgba(0, 229, 255, 0.12); box-shadow: 0 0 12px rgba(0, 229, 255, 0.35); }
+.mp-row button.active b::after { content: ' ✓'; color: var(--cyan); }
+.mp-row button:disabled { opacity: 0.6; cursor: wait; }
+/* instruksi belokan GPS (mengikuti jalan) */
+#gps-turn { margin-top: 2px; padding: 3px 12px; border-radius: 8px; background: rgba(10, 6, 20, 0.78); border: 1px solid rgba(255, 176, 0, 0.55);
+  font-family: 'Orbitron', sans-serif; font-weight: 700; font-size: 16px; color: #ffd54a; white-space: nowrap; text-shadow: 0 0 8px rgba(255, 176, 0, 0.6); }
+#gps-turn:empty { display: none; }
+#gps-turn.gt-left, #gps-turn.gt-right { color: #fff; border-color: #ffb000; background: rgba(255, 140, 0, 0.32); }
+#gps-turn.gt-uturn { color: #fff; border-color: #ff4d6d; background: rgba(255, 50, 90, 0.35); }
+#gps-turn.gt-arrive { color: #7cff00; border-color: #7cff00; }
+#gps small#gps-dist { display: block; margin-top: 3px; text-shadow: 0 0 6px #000, 0 0 3px #000; }
 #speedo { position: absolute; right: calc(18px + var(--sa-r)); bottom: calc(14px + var(--sa-b)); width: 240px; height: 240px; }
 #speedo-c { width: 240px; height: 240px; }
 #spd { position: absolute; left: 0; right: 0; top: 82px; text-align: center; font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 50px; color: #fff; text-shadow: 0 0 14px var(--cyan); }
@@ -323,7 +343,8 @@ table.keys td { padding: 6px; border-bottom: 1px solid var(--line); font-weight:
   .music-now { display: none; }
   #gps { top: calc(6px + var(--sa-t)); }
   #gps-arrow, #gps-arrow svg { width: 26px; height: 40px; }
-  #gps small { display: block; margin: 0 auto; font-size: 11px; max-width: 84px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #gps small { display: block; margin: 0 auto; font-size: 11px; max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #gps-turn { font-size: 12px; padding: 2px 8px; }
   /* speedo 130 px digambar ulang (bukan transform:scale) supaya teks tetap ≥ 11 px */
   #speedo { left: 50%; right: auto; bottom: calc(4px + var(--sa-b)); width: 130px; height: 130px; transform: translateX(-50%); }
   #speedo-c { width: 130px; height: 130px; }

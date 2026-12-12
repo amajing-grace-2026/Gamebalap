@@ -13,7 +13,7 @@ const UI = {
     this.el = {};
     ['hud', 'hud-money', 'hud-rep', 'hud-district', 'hud-roam', 'hud-race', 'hud-pos', 'hud-posof', 'hud-lap', 'hud-time', 'hud-best', 'hud-best-wrap',
       'hud-board', 'minimap', 'spd', 'gear', 'nos-bar', 'shiftlight', 'speedo-c', 'banner', 'banner-t', 'banner-s', 'countdown', 'pop',
-      'wrongway', 'prompt', 'gps', 'gps-arrow', 'gps-dist', 'drift-box', 'drift-total', 'drift-chain', 'fps', 'hud-music', 'bigmap']
+      'wrongway', 'prompt', 'gps', 'gps-arrow', 'gps-dist', 'gps-turn', 'drift-box', 'drift-total', 'drift-chain', 'fps', 'hud-music', 'bigmap']
       .forEach((id) => { this.el[id] = this.$(id); });
     this.mm = this.el.minimap.getContext('2d');
     this.sp = this.el['speedo-c'].getContext('2d');
@@ -31,6 +31,19 @@ const UI = {
     });
     this.$('au-go').addEventListener('click', () => this.doAuth());
     ['au-user', 'au-pass', 'au-pass2'].forEach((id) => this.$(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') this.doAuth(); }));
+    // pilihan kota di layar awal: peta dibangun saat halaman dimuat, jadi ganti kota = muat ulang (belum login, tidak ada progres yang hilang)
+    const mapBtns = this.$('au-map').querySelectorAll('button[data-map]');
+    const curMap = World.isMalang ? 'malang' : 'neopolis';
+    mapBtns.forEach((b) => {
+      b.classList.toggle('active', b.dataset.map === curMap);
+      b.addEventListener('click', () => {
+        if (b.dataset.map === curMap) return;
+        this.g.settings.map = b.dataset.map; this.g.saveSettings();
+        mapBtns.forEach((x) => { x.disabled = true; });
+        b.querySelector('small').textContent = 'Memuat kota…';
+        location.href = location.pathname;
+      });
+    });
     this.$('au-guest').addEventListener('click', () => { AudioSys.init(); DB.guest(); this.g.onLogin(); });
     this.$('au-quit').addEventListener('click', () => { if (confirm('Keluar dari game?')) this.g.quit(); });
     try { this.$('au-user').value = localStorage.getItem('nr_lastuser') || ''; } catch (e) { /* */ }
@@ -333,11 +346,22 @@ const UI = {
     }
     // GPS
     const tgt = g.gpsTarget();
+    // saat jelajah: rute mengikuti jalan (GPS.update); saat balapan: titik lintasan di depan
+    const gd = tgt && g.state === 'roam' && tgt.label !== ' ' ? GPS.update(dt, g, p, tgt) : (GPS.clear(), null);
     if (tgt) {
       E.gps.classList.remove('hidden');
-      const ang = U.angDiff(p.h, Math.atan2(tgt.x - p.x, tgt.z - p.z));
+      const aim = gd ? gd.arrow : tgt;
+      const ang = U.angDiff(p.h, Math.atan2(aim.x - p.x, aim.z - p.z));
       E['gps-arrow'].style.transform = `rotate(${(-ang * 180 / Math.PI).toFixed(1)}deg)`;
-      this.setText(E['gps-dist'], tgt.label || (Math.round(Math.hypot(tgt.x - p.x, tgt.z - p.z)) + ' m'));
+      if (gd) {
+        const t = GPS.text(gd);
+        this.setText(E['gps-turn'], t.icon + '  ' + t.main);
+        E['gps-turn'].className = 'gt-' + gd.turn;
+        this.setText(E['gps-dist'], (tgt.name ? tgt.name + (t.sub ? ' · ' : '') : '') + t.sub);
+      } else {
+        this.setText(E['gps-turn'], '');
+        this.setText(E['gps-dist'], tgt.label || (Math.round(Math.hypot(tgt.x - p.x, tgt.z - p.z)) + ' m'));
+      }
     } else E.gps.classList.add('hidden');
     this.drawMinimap(p);
     if (g.settings.fps) { E.fps.classList.remove('hidden'); this.setText(E.fps, g.fps + ' FPS'); } else E.fps.classList.add('hidden');
@@ -448,6 +472,7 @@ const UI = {
         c.beginPath(); c.arc(v.x, v.z, rad, 0, Math.PI * 2); c.fill();
       });
     } else {
+      GPS.draw(c, rad * 0.9); // rute GPS mengikuti jalan
       g.markers.forEach((m) => {
         c.fillStyle = m.locked ? '#555' : m.color;
         c.beginPath(); c.arc(m.x, m.z, rad * 1.4, 0, Math.PI * 2); c.fill();
@@ -496,6 +521,7 @@ const UI = {
     this._bmT = T;
     if (mlg) c.setTransform(s, 0, 0, s, ox - minX * s, oy - minZ * s); else c.setTransform(-s, 0, 0, -s, ox + maxX * s, oy + maxZ * s);
     this._drawRoads(c);
+    if (GPS.route) GPS.draw(c, 5 / s); // rute GPS aktif (mengikuti jalan)
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.font = 'bold 13px Rajdhani, Arial'; c.fillStyle = 'rgba(255,255,255,0.55)'; c.textAlign = 'center';
     const lb = (t, x, z) => { const q = T(x, z); c.fillText(t, q[0], q[1]); };

@@ -18,6 +18,7 @@ const MalangWorld = {
     this._prepTerrain();
     this._prepRoads();
     this._customIjen();
+    this._prepAlun();
     this._prepColliders();
     this._prepGarage();
     const self = this;
@@ -54,6 +55,7 @@ const MalangWorld = {
       id: 'mlg' + i, x: l.x, z: l.z, label: l.name.replace(' (masuk gang)', ''),
       color: l.approx ? '#ffb35c' : '#4fcf92', icon: '★', above: i % 2 === 0,
     }));
+    Landmarks.pois.push({ id: 'mlg-alun', x: this.ALUN.x, z: this.ALUN.z, label: 'Alun-Alun Merdeka', color: '#4fcf92', icon: '★', above: false });
 
     // ---- lalu lintas di sepanjang jalan
     Object.assign(Traffic, MalangTraffic);
@@ -240,7 +242,103 @@ const MalangWorld = {
     this.clears = [{ x: ic.x, z: ic.z, r: 16 }, { x: im.x, z: im.z, r: 19 }, { x: p[0] + nx * (hw + 4), z: p[2] + nz * (hw + 4), r: 14 }];
   },
   // area yang dikosongkan dari rumah/pohon acak (landmark detail & taman)
-  _cleared(x, z, r) { return (this.clears || []).some((c) => Math.hypot(c.x - x, c.z - z) < c.r + r * 0.5); },
+  _cleared(x, z, r) {
+    if ((this.clears || []).some((c) => Math.hypot(c.x - x, c.z - z) < c.r + r * 0.5)) return true;
+    // area persegi (kerangka lokal alun-alun)
+    return (this.clearRects || []).some((q) => {
+      const l = this._alunLocal(x, z);
+      return Math.abs(l.x - q.x) < q.hw + r * 0.5 && Math.abs(l.z - q.z) < q.hd + r * 0.5;
+    });
+  },
+
+  // ---------------- ALUN-ALUN MERDEKA (model dari Blender: models/alun-alun.glb)
+  // Kerangka lokal model: x = sejajar Jl. Merdeka Utara (± timur), z = ke arah Jl. Merdeka Selatan.
+  // Pusat, putaran & ukuran diukur dari garis jalan OSM Jl. Merdeka Utara/Selatan/Barat/Timur.
+  // Masjid Agung Jami' & Gereja Immanuel di sisi barat (seberang Jl. Merdeka Barat).
+  ALUN: { x: 1857.19, z: 3359.76, rot: -0.2965, hw: 64.5, hd: 75 },
+  _alunWorld(lx, lz) { const A = this.ALUN, c = Math.cos(A.rot), s = Math.sin(A.rot); return { x: A.x + lx * c + lz * s, z: A.z - lx * s + lz * c }; },
+  _alunLocal(x, z) { const A = this.ALUN, c = Math.cos(A.rot), s = Math.sin(A.rot), dx = x - A.x, dz = z - A.z; return { x: dx * c - dz * s, z: dx * s + dz * c }; },
+  _prepAlun() {
+    const A = this.ALUN, T = this.T;
+    // 1) medan di dalam alun-alun diratakan: data SRTM membuat "bukit" palsu ±6 m di tengahnya.
+    //    Bidang miring dicocokkan ke ketinggian tepi (jalan di sekeliling) supaya sambungannya tetap rapi.
+    const S = [];
+    for (let t = -1; t <= 1.0001; t += 0.05) {
+      [[t * (A.hw + 6), -(A.hd + 6)], [t * (A.hw + 6), A.hd + 6], [-(A.hw + 6), t * (A.hd + 6)], [A.hw + 6, t * (A.hd + 6)]].forEach(([lx, lz]) => {
+        const w = this._alunWorld(lx, lz); S.push([lx, lz, this.terrainH(w.x, w.z)]);
+      });
+    }
+    // kuadrat terkecil h = a + b·lx + c·lz (sampel simetris → koefisien terpisah)
+    let a = 0, sxx = 0, sxh = 0, szz = 0, szh = 0;
+    S.forEach(([x, z, h]) => { a += h; sxx += x * x; sxh += x * h; szz += z * z; szh += z * h; });
+    a /= S.length;
+    const b = sxh / sxx, c = szh / szz;
+    this.alunPlane = (lx, lz) => a + b * lx + c * lz;
+    for (let j = 0; j < T.nz; j++) for (let i = 0; i < T.nx; i++) {
+      const l = this._alunLocal(T.x0 + i * T.step, T.z0 + j * T.step);
+      if (Math.abs(l.x) <= A.hw + 4 && Math.abs(l.z) <= A.hd + 4) T.h[j * T.nx + i] = this.alunPlane(l.x, l.z);
+    }
+    // 2) rumah/pohon acak dari OSM dikosongkan di taman, masjid & gereja
+    this.clearRects = [
+      { x: 0, z: 0, hw: A.hw + 2, hd: A.hd + 2 },
+      { x: -102.5, z: 5, hw: 22, hd: 19 },   // Masjid Agung Jami'
+      { x: -99, z: -55, hw: 19, hd: 10 },    // GPIB Immanuel
+    ];
+    // 3) tabrakan: masjid, gereja, kolam air mancur (oktagon dari dua kotak)
+    const box = (lx, lz, hw, hd, extra = 0) => { const w = this._alunWorld(lx, lz), r = A.rot + extra; return { x: w.x, z: w.z, hw, hd, c: Math.cos(r), s: Math.sin(r) }; };
+    this.extraBoxes = (this.extraBoxes || []).concat([
+      box(-102.5, 5, 20, 17), box(-99, -55, 17.2, 8),
+      box(0, 0, 10.2, 10.2), box(0, 0, 10.2, 10.2, Math.PI / 4),
+    ]);
+  },
+  // model dimuat sekali, lalu ditempel ke medan: lantai taman (Ground_*) per titik, benda lain per pusatnya
+  _alunAlun(scene, dark, shadows, night) {
+    if (!THREE.GLTFLoader) return;
+    const A = this.ALUN;
+    const place = (src) => {
+      const g = src.clone(true);
+      g.position.set(A.x, 0, A.z); g.rotation.y = A.rot; g.updateMatrixWorld(true);
+      const mats = new Map(), v = new THREE.Vector3(), inv = new THREE.Matrix4();
+      const tint = (m) => {
+        if (!mats.has(m)) {
+          const n = m.clone();
+          n.color.multiplyScalar(dark);
+          if (/Lamp/i.test(m.name)) { n.emissive = new THREE.Color(night ? 0xffe2b0 : 0x000000); n.emissiveIntensity = night ? 1.3 : 0; }
+          else n.emissive = new THREE.Color(0x000000);
+          mats.set(m, n);
+        }
+        return mats.get(m);
+      };
+      g.children.slice().forEach((node) => {
+        const ground = /^Ground_/.test(node.name);
+        if (ground && node.isMesh) {
+          node.geometry = node.geometry.clone();
+          const pos = node.geometry.attributes.position;
+          node.updateMatrixWorld(true); inv.copy(node.matrixWorld).invert();
+          for (let i = 0; i < pos.count; i++) {
+            v.fromBufferAttribute(pos, i).applyMatrix4(node.matrixWorld);
+            v.y += this.terrainH(v.x, v.z);
+            v.applyMatrix4(inv); pos.setXYZ(i, v.x, v.y, v.z);
+          }
+          pos.needsUpdate = true; node.geometry.computeVertexNormals(); node.geometry.computeBoundingSphere();
+        } else {
+          node.getWorldPosition(v);
+          node.position.y += this.terrainH(v.x, v.z);
+        }
+        node.traverse((o) => {
+          if (!o.isMesh) return;
+          o.material = Array.isArray(o.material) ? o.material.map(tint) : tint(o.material);
+          o.castShadow = shadows && !ground; o.receiveShadow = shadows;
+        });
+      });
+      g.updateMatrixWorld(true);
+      if (night && World.quality !== 'low') { const L = new THREE.PointLight(0xffe2b0, 1.6, 60, 2); L.position.set(0, 8 + this.alunPlane(0, 0), 0); g.add(L); }
+      scene.add(g);
+    };
+    if (this._alunSrc) { place(this._alunSrc); return; }
+    new THREE.GLTFLoader().load('models/alun-alun.glb', (gltf) => { this._alunSrc = gltf.scene; place(gltf.scene); },
+      undefined, (e) => console.warn('Alun-alun gagal dimuat', e));
+  },
   _roundabouts() {
     const D = this.D, P = D.pts;
     this.clears = this.clears || [];
@@ -655,6 +753,7 @@ const MalangWorld = {
     if (this.tugu) this._tuguBalapan(scene, dark, shadows, night);
     if (this.balapan) this._tamanBalapan(scene, dark, shadows, night);
     this._ijenComputer(scene, dark, shadows, night);
+    this._alunAlun(scene, dark, shadows, night);
 
     // ---- batas peta
     const Bn = this.bounds;
@@ -1203,6 +1302,13 @@ const MalangWorld = {
       for (let k = 0; k < r.p.length; k += 3) { if (k) g.lineTo(r.p[k], r.p[k + 2]); else g.moveTo(r.p[k], r.p[k + 2]); }
       g.stroke();
     });
+    // taman alun-alun
+    {
+      const A = this.ALUN;
+      g.fillStyle = '#1f4a2a'; g.beginPath();
+      [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([sx, sz], k) => { const w = this._alunWorld(sx * A.hw, sz * A.hd); if (k) g.lineTo(w.x, w.z); else g.moveTo(w.x, w.z); });
+      g.closePath(); g.fill();
+    }
     g.strokeStyle = '#5d5683';
     D.roads.forEach((r) => {
       g.lineWidth = Math.max(10, r.w * 1.6);
