@@ -1062,6 +1062,36 @@ const MalangWorld = {
       spot.position.set(0, 2.5, 0); g.add(spot);
     }
     scene.add(g);
+    // model Blender (models/tugu-balapan.glb) menggantikan tugu buatan kode begitu termuat;
+    // bila gagal dimuat, tugu buatan kode di atas tetap dipakai
+    if (!THREE.GLTFLoader || this._tuguSrc === false) return;
+    const place = (src) => {
+      const m = src.clone(true);
+      m.position.copy(g.position); m.scale.setScalar(R / 6.5);
+      const mats = new Map();
+      const tint = (mt) => {
+        if (!mats.has(mt)) {
+          const n = mt.clone();
+          n.color.multiplyScalar(dark);
+          const lamp = /Lamp/i.test(mt.name);
+          n.emissive = new THREE.Color(lamp && night ? 0xfff0d0 : 0x000000); n.emissiveIntensity = lamp && night ? 1.4 : 0;
+          mats.set(mt, n);
+        }
+        return mats.get(mt);
+      };
+      m.traverse((o) => {
+        if (!o.isMesh) return;
+        o.material = Array.isArray(o.material) ? o.material.map(tint) : tint(o.material);
+        const flat = /Rumput|Paving|Bibir|Curb/.test(o.name);
+        o.castShadow = shadows && !flat; o.receiveShadow = shadows;
+      });
+      g.children.filter((o) => o.isLight).forEach((l) => m.add(l)); // pindahkan lampu malam ke model baru
+      if (g.parent) g.parent.remove(g);
+      scene.add(m);
+    };
+    if (this._tuguSrc) { place(this._tuguSrc); return; }
+    new THREE.GLTFLoader().load('models/tugu-balapan.glb', (gltf) => { this._tuguSrc = gltf.scene; place(gltf.scene); },
+      undefined, (e) => { this._tuguSrc = false; console.warn('Tugu gagal dimuat, pakai versi kode', e); });
   },
 
   // alat bantu kecil untuk landmark detail
