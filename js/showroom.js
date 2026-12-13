@@ -67,6 +67,7 @@ const Showroom = {
     cv.addEventListener('wheel', (e) => { if (this.active) this.dist = U.clamp(this.dist + e.deltaY * 0.005, 5.5, 13); }, { passive: true });
   },
   setCar(entry, opts) {
+    this.entry = entry; this.opts = opts; // dipakai CarFactory._modelReady bila model .glb terlambat dimuat
     if (this.car) { this.turn.remove(this.car); CarFactory.dispose(this.car); }
     this.car = CarFactory.build(entry, Object.assign({ noBeam: true }, opts || {}));
     this.car.position.y = 0.12;

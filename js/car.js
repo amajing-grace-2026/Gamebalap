@@ -53,6 +53,7 @@ const CarFactory = {
     return Promise.all(ids.map((id) => new Promise((res) => {
       loader.load(list[id].url, (gltf) => {
         this.customModels[id] = { scene: gltf.scene, cfg: list[id] };
+        this._modelReady(id);
         res();
       }, undefined, (err) => {
         console.warn('Gagal memuat model', list[id].url, err);
@@ -60,6 +61,19 @@ const CarFactory = {
         res();
       });
     })));
+  },
+  // model .glb selesai diunduh SETELAH mobil sempat dibangun dengan bentuk cadangan (HP / koneksi lambat):
+  // bangun ulang mobil pemain & mobil showroom/garasi agar langsung memakai model 3D
+  _modelReady(id) {
+    try {
+      if (typeof Showroom !== 'undefined' && Showroom.car && Showroom.entry && Showroom.entry.model === id && !Showroom.car.userData.custom3d) {
+        Showroom.setCar(Showroom.entry, Showroom.opts);
+        if (typeof UI !== 'undefined') UI._prevKey = null;
+      }
+      const g = typeof Game !== 'undefined' ? Game : null;
+      // saat balapan mobil dirujuk oleh Race → jangan diganti di tengah balapan (balapan berikutnya sudah benar)
+      if (g && g.player && g.player.entry && g.player.entry.model === id && !g.player.mesh.userData.custom3d && g.state !== 'race') g.buildPlayer();
+    } catch (e) { console.warn('Gagal memasang model yang baru termuat', e); }
   },
   buildCustom(entry, cm, opts) {
     const S = this.shared();
