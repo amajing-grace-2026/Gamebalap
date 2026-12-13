@@ -502,3 +502,5 @@ table.keys td { padding: 6px; border-bottom: 1px solid var(--line); font-weight:
 #tester select { padding: 8px; border-radius: 8px; background: #161b28; color: #e8eef7; border: 1px solid #2c3446; font: inherit; }
 #tester .ts-info { font: 12px monospace; color: #00e5ff; margin-bottom: 6px; }
 #tester .ts-note { margin: 8px 0 0; font-size: 11px; color: #6c7a90; }
+
+#g-content .m3d-note { margin: 4px 0 8px; padding: 8px 10px; border: 1px solid #00e5ff55; border-radius: 8px; background: #00e5ff12; color: #bfefff; }

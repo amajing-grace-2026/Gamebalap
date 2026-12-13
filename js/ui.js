@@ -849,10 +849,14 @@ const UI = {
       : `<div class="sw none ${!dr[field] ? 'sel' : ''}" data-f="${field}" data-v="" title="Tanpa"></div>`).join('');
     const chips = (field, list, pr) => list.map((n, i) => `<button class="chip ${dr[field] === i ? 'sel' : ''}" data-f="${field}" data-n="${i}">${n}${pr && pr[i] ? ' · $' + pr[i] : ''}</button>`).join('');
     const box = this.$('g-content');
+    // mobil model 3D (.glb Blender): bentuk bodi, sayap & detail sudah bawaan desainnya →
+    // livery, spoiler, body kit & vinyl tidak bisa dipasang; cat, finishing, velg, neon & kaca film tetap bisa
+    const m3d = !!(window.GAME_CONFIG && GAME_CONFIG.CUSTOM_MODELS && GAME_CONFIG.CUSTOM_MODELS[e.model]);
     box.innerHTML = `
+      ${m3d ? `<div class="sub m3d-note">Mobil model 3D: sayap, bodi & detailnya sudah bawaan desain. Yang bisa diubah: cat, finishing, velg, neon bawah & kaca film.</div>` : `
       <div class="sec">DESAIN SENDIRI (LIVERY) <small>$${P.livery}</small></div>
       <div class="sub">${e.style.custom ? '✔ Mobil ini memakai desain buatanmu.' : 'Gambar livery sendiri atau impor gambar PNG/JPG.'}</div>
-      <button class="btn sm cyan livery-btn" id="sty-design">🎨 BUKA STUDIO DESAIN</button>
+      <button class="btn sm cyan livery-btn" id="sty-design">🎨 BUKA STUDIO DESAIN</button>`}
       <div class="sec">WARNA CAT <small>$${P.paint}</small></div>
       <div class="swatches">${sw('paint', S.paints)}<input type="color" id="pc-custom" value="${dr.paint}" title="Warna bebas"></div>
       <div class="sec">FINISHING <small>$${P.finish}</small></div>
@@ -861,6 +865,7 @@ const UI = {
       <div class="swatches">${sw('rim', S.rims)}</div>
       <div class="sec">NEON BAWAH <small>$${P.glow}</small></div>
       <div class="swatches">${sw('glow', S.glows)}</div>
+      ${m3d ? '' : `
       <div class="sec">SPOILER</div>
       <div class="chips">${chips('spoiler', S.spoilers, P.spoiler)}</div>
       <div class="sec">BODY KIT</div>
@@ -868,7 +873,7 @@ const UI = {
       <div class="sec">VINYL / STIKER <small>$${P.vinyl}</small></div>
       <div class="chips">${chips('vinyl', S.vinyls)}</div>
       <div class="sec">WARNA VINYL <small>$${P.vinylColor}</small></div>
-      <div class="swatches">${sw('vinylColor', ['#ffffff', '#111111', '#ff2bd6', '#00e5ff', '#ffd400', '#7cff00', '#e8173c', '#ff6a00', '#7a2cff'])}</div>
+      <div class="swatches">${sw('vinylColor', ['#ffffff', '#111111', '#ff2bd6', '#00e5ff', '#ffd400', '#7cff00', '#e8173c', '#ff6a00', '#7a2cff'])}</div>`}
       <div class="sec">KACA FILM <small>$${P.tint}</small></div>
       <div class="chips">${chips('tint', S.tints)}</div>
       <div class="style-foot"><span class="cost">${cost ? 'Biaya: ' + U.fmtMoney(cost) : 'Tidak ada perubahan'}</span>
@@ -880,7 +885,7 @@ const UI = {
     const pc = this.$('pc-custom');
     pc.onchange = () => { dr.paint = pc.value; this.renderStyle(); };
     this.$('sty-reset').onclick = () => { this.styleDraft = null; this.renderStyle(); };
-    this.$('sty-design').onclick = () => {
+    if (this.$('sty-design')) this.$('sty-design').onclick = () => {
       if (JSON.stringify(cur) !== JSON.stringify(dr) && !confirm('Perubahan tampilan yang belum dibeli akan dibatalkan. Lanjut ke Studio Desain?')) return;
       this.styleDraft = null;
       Designer.open(e);

@@ -86,6 +86,11 @@ const CarFactory = {
     const paintCol = new THREE.Color(st.paint);
     const wheels = [];
     const tailMat = new THREE.MeshBasicMaterial({ color: 0x8a0010 });
+    const fin = DATA.STYLE.finishes.find((f) => f.id === st.finish) || DATA.STYLE.finishes[0];
+    // velg & kaca bawaan model dipertahankan selama pemain belum memilih selain pilihan bawaan
+    const rimCol = st.rim && st.rim !== DATA.defaultStyle().rim ? new THREE.Color(st.rim) : null;
+    const tint = st.tint == null ? 1 : st.tint;
+    const glowCol = st.glow ? new THREE.Color(st.glow) : null;
     model.traverse((o) => {
       if (o.isMesh) {
         o.userData.noDispose = true;
@@ -97,12 +102,28 @@ const CarFactory = {
           if (o.material.length === 1) o.material = o.material[0];
           mats = Array.isArray(o.material) ? o.material : [o.material];
         }
-        const nm = mats.map((m) => (m && m.name) || '').join(' ') + ' ' + o.name;
-        // material bernama "paint"/"body"/"cat" ikut warna cat yang dipilih pemain
-        if (/paint|body|cat/i.test(nm)) {
-          o.material = mats.map((m) => { const c = m.clone(); c.color = paintCol.clone(); if (World.envMap) { c.envMap = World.envMap; c.envMapIntensity = 1; } return c; });
-          if (o.material.length === 1) o.material = o.material[0];
-        }
+        // pilihan TAMPILAN pemain diterapkan menurut nama material model:
+        //  Paint/Body/Cat → warna cat + finishing · Rim/Velg → warna velg · Glass/Kaca → kaca film
+        //  Neon → ikut warna "Neon bawah" bila dipilih
+        const single = mats.length === 1;
+        o.material = mats.map((m) => {
+          if (!m) return m;
+          const n = m.name || '';
+          if (/paint|body|cat/i.test(n) || (single && /paint|body|cat/i.test(o.name))) {
+            const c = m.clone(); c.color = paintCol.clone(); c.roughness = fin.rough; c.metalness = fin.metal;
+            if (World.envMap) { c.envMap = World.envMap; c.envMapIntensity = 1; }
+            return c;
+          }
+          if (/rim|velg/i.test(n) && rimCol) { const c = m.clone(); c.color = rimCol.clone(); c.metalness = 0.9; c.roughness = 0.25; return c; }
+          if (/glass|kaca/i.test(n) && tint !== 1) {
+            const c = m.clone(); c.color = new THREE.Color([0x1e2833, 0x141a22, 0x0a0d12, 0x030304][tint]);
+            if (c.transparent) c.opacity = [0.45, c.opacity, 0.88, 0.97][tint];
+            return c;
+          }
+          if (/neon/i.test(n) && glowCol) { const c = m.clone(); c.color = glowCol.clone(); if (c.emissive) c.emissive = glowCol.clone(); return c; }
+          return m;
+        });
+        if (single) o.material = o.material[0];
       }
       if (/^(wheel|roda)/i.test(o.name) && !wheels.some((w) => w.obj === o)) wheels.push({ obj: o });
     });
@@ -123,6 +144,16 @@ const CarFactory = {
       const p = new THREE.Vector3(); w.obj.getWorldPosition(p);
       return { pivot: w.obj, spin: w.obj, front: p.z > 0, baseRot: w.obj.rotation.clone() };
     });
+    // lampu neon bawah (underglow), sama seperti mobil bawaan
+    let glow = null;
+    if (glowCol) {
+      glow = new THREE.Mesh(new THREE.PlaneGeometry(sh.wid * 2.0, sh.len * 1.35), new THREE.MeshBasicMaterial({ map: S.glowTex, color: glowCol.clone(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }));
+      glow.rotation.x = -Math.PI / 2; glow.position.y = 0.05;
+      root.add(glow);
+      const strip = new THREE.Mesh(new THREE.BoxGeometry(sh.wid * 0.9, 0.03, sh.len * 0.8), new THREE.MeshBasicMaterial({ color: glowCol.clone() }));
+      strip.position.y = sh.clear - 0.02;
+      body.add(strip);
+    }
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(sh.wid * 1.5, sh.len * 1.25), S.shadowMat);
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.04;
     root.add(shadow);
@@ -132,7 +163,7 @@ const CarFactory = {
       beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.045, sh.len / 2 + 11);
       root.add(beam);
     }
-    root.userData = { body, wheels: wl, tailMat, flames: [], glow: null, beam, len: sh.len, wid: sh.wid, wr: sh.wr, custom3d: true };
+    root.userData = { body, wheels: wl, tailMat, flames: [], glow, beam, len: sh.len, wid: sh.wid, wr: sh.wr, custom3d: true };
     return root;
   },
 
