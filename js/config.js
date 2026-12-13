@@ -26,18 +26,25 @@ window.GAME_CONFIG = {
     STUDIO: "",            // (opsional) situs Amajing Labs, dipakai saat logo diklik
   },
 
+  // 7) MODE TESTER (cheat untuk menguji game: uang, menang instan, semua mobil, teleport, dll.)
+  //    Buka: tekan F9 atau ketik kode CODE di keyboard · di HP ketuk angka uang 5x · console: NR.help()
+  //    ⚠ Ganti ENABLED ke false SEBELUM game dijual / dibagikan, agar pemain tidak bisa curang.
+  TESTER: { ENABLED: true, CODE: "nrtest" },
+
   // 3) Uang awal pemain baru
   START_MONEY: 5000,
 
   // 5) (Opsional, lanjutan) Model mobil 3D buatan sendiri (.glb).
   //    Taruh file di folder "models/" lalu daftarkan di sini, kunci = id mobil di game:
-  //    pixel, vespera, rondo, kitsune, bravado, hayate, orion, spectre, nebula.
+  //    pixel, vespera, rondo, kitsune, bravado, hayate, orion, orion26, spectre, arus, nebula.
   //    Lihat PANDUAN_DESAIN_MOBIL.md. Hanya berfungsi bila game dijalankan lewat jalankan-game.bat.
   //    Contoh:
   //    CUSTOM_MODELS: {
   //      pixel: { url: "models/mobilku.glb", rotateY: 0, scale: 1 },
   //    },
   CUSTOM_MODELS: {
+    arus:    { url: "models/arus-gt26.glb", rotateY: 0, scale: 1 }, // Arus GT-26 (mobil baru, dibuat di Blender)
+    orion26: { url: "models/orion-ts26.glb", rotateY: 0, scale: 1 }, // Orion TS-26 sedan (mobil baru, dibuat di Blender)
   },
 
   // 4) Nama tempat/landmark di kota (tulisan di papan nama gedung).

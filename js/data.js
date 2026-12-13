@@ -31,9 +31,17 @@ DATA.CARS = [
   { id: 'orion', name: 'Orion Turbo 4', maker: 'Orion', cls: 'B', price: 52000, desc: 'Sedan turbo 4WD, akselerasi brutal.',
     accel: 9.0, top: 246, grip: 1.06, handling: 1.0,
     shape: { len: 4.65, wid: 1.9, hgt: 0.55, clear: 0.18, nose: 1.05, tail: 0.45, cabLen: 2.4, cabOff: -0.2, cabH: 0.5, ws: 1.0, rs: 0.9, wr: 0.37 } },
+  // model 3D Blender: models/orion-ts26.glb (shape = cadangan bila model gagal dimuat)
+  { id: 'orion26', name: 'Orion TS-26', maker: 'Orion', cls: 'B', price: 62000, desc: 'Sedan sport 4 knalpot, lampu neon magenta.',
+    accel: 9.3, top: 252, grip: 1.08, handling: 1.03,
+    shape: { len: 4.73, wid: 1.94, hgt: 0.58, clear: 0.17, nose: 1.0, tail: 0.45, cabLen: 2.5, cabOff: -0.15, cabH: 0.55, ws: 1.0, rs: 0.9, wr: 0.35 } },
   { id: 'spectre', name: 'Spectre ZR', maker: 'Spectre', cls: 'A', price: 95000, desc: 'Supercar mesin tengah.',
     accel: 10.2, top: 278, grip: 1.16, handling: 1.1,
     shape: { len: 4.55, wid: 2.0, hgt: 0.4, clear: 0.13, nose: 1.6, tail: 0.35, cabLen: 1.9, cabOff: -0.3, cabH: 0.42, ws: 0.95, rs: 0.85, wr: 0.38 } },
+  // model 3D Blender: models/arus-gt26.glb (shape = cadangan bila model gagal dimuat)
+  { id: 'arus', name: 'Arus GT-26', maker: 'Arus', cls: 'A', price: 120000, desc: 'Supercar bersayap, neon cyan di roda & sayap.',
+    accel: 10.6, top: 288, grip: 1.18, handling: 1.12,
+    shape: { len: 4.64, wid: 1.98, hgt: 0.42, clear: 0.13, nose: 1.55, tail: 0.35, cabLen: 1.9, cabOff: -0.2, cabH: 0.45, ws: 0.95, rs: 0.85, wr: 0.36 } },
   { id: 'nebula', name: 'Nebula X-9', maker: 'Nebula', cls: 'S', price: 160000, desc: 'Hypercar puncak. Hanya untuk legenda.',
     accel: 11.2, top: 305, grip: 1.2, handling: 1.12,
     shape: { len: 4.75, wid: 2.04, hgt: 0.36, clear: 0.12, nose: 1.75, tail: 0.3, cabLen: 1.75, cabOff: -0.28, cabH: 0.4, ws: 0.9, rs: 0.75, wr: 0.39 } },
@@ -175,8 +183,8 @@ DATA.usesAirport = (ev) => !!(ev.points || ev.tail);
 DATA.TIER = {
   1: { money: [2500, 1200, 600], rep: [120, 60, 30], skill: 0.84, cars: ['pixel', 'vespera', 'rondo'], up: [0, 0] },
   2: { money: [5000, 2500, 1200], rep: [220, 110, 50], skill: 0.9, cars: ['kitsune', 'bravado', 'vespera', 'rondo'], up: [0, 1] },
-  3: { money: [9000, 4500, 2200], rep: [360, 180, 80], skill: 0.96, cars: ['hayate', 'orion', 'bravado', 'kitsune'], up: [1, 2] },
-  4: { money: [22000, 10000, 4500], rep: [900, 400, 200], skill: 0.97, cars: ['spectre', 'orion', 'hayate'], up: [1, 2] },
+  3: { money: [9000, 4500, 2200], rep: [360, 180, 80], skill: 0.96, cars: ['hayate', 'orion', 'orion26', 'bravado', 'kitsune'], up: [1, 2] },
+  4: { money: [22000, 10000, 4500], rep: [900, 400, 200], skill: 0.97, cars: ['spectre', 'arus', 'orion26', 'hayate'], up: [1, 2] },
 };
 DATA.TYPE_INFO = {
   circuit: { name: 'Sirkuit', color: '#ffb000', icon: '⟳' },

@@ -481,3 +481,24 @@ table.keys td { padding: 6px; border-bottom: 1px solid var(--line); font-weight:
   .sf-links { order: 3; width: 100%; justify-content: space-between; gap: 2px; }
   .sf-links a { padding: 5px 6px; }
 }
+
+/* ---------------- MODE TESTER (js/tester.js) ---------------- */
+#tester { position: fixed; top: 10px; right: 10px; z-index: 9999; width: 320px; max-width: calc(100vw - 20px);
+  max-height: calc(100vh - 20px); max-height: calc(100dvh - 20px); overflow-y: auto; padding: 12px;
+  background: rgba(10, 12, 20, 0.94); border: 1px solid #7cff00; border-radius: 12px; color: #e8eef7;
+  font: 13px/1.3 system-ui, sans-serif; box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6); }
+#tester .ts-head { display: flex; justify-content: space-between; align-items: center; color: #7cff00; letter-spacing: 1px; }
+#tester .ts-head button { background: none; border: 0; color: #aaa; font-size: 18px; cursor: pointer; }
+#tester .ts-stat { margin: 6px 0 2px; color: #9fb3c8; font-size: 12px; }
+#tester h4 { margin: 10px 0 4px; font-size: 11px; color: #ffb000; text-transform: uppercase; letter-spacing: 1px; }
+#tester .ts-row { display: flex; gap: 6px; margin-bottom: 6px; }
+#tester .ts-row > * { flex: 1; }
+#tester button[data-t]:not(.ts-head button) { padding: 8px 6px; border-radius: 8px; border: 1px solid #2c3446; background: #161b28;
+  color: #e8eef7; font: inherit; font-size: 12px; cursor: pointer; }
+#tester button[data-t]:hover { border-color: #00e5ff; }
+#tester button.on { border-color: #7cff00; background: #1d3312; color: #b8ff7a; }
+#tester button.big { font-weight: 700; font-size: 13px; }
+#tester button.danger { border-color: #6b1d24; color: #ff8a8a; }
+#tester select { padding: 8px; border-radius: 8px; background: #161b28; color: #e8eef7; border: 1px solid #2c3446; font: inherit; }
+#tester .ts-info { font: 12px monospace; color: #00e5ff; margin-bottom: 6px; }
+#tester .ts-note { margin: 8px 0 0; font-size: 11px; color: #6c7a90; }

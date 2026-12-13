@@ -71,11 +71,18 @@ const CarFactory = {
     const model = cm.scene.clone(true);
     const paintCol = new THREE.Color(st.paint);
     const wheels = [];
+    const tailMat = new THREE.MeshBasicMaterial({ color: 0x8a0010 });
     model.traverse((o) => {
       if (o.isMesh) {
         o.userData.noDispose = true;
         o.castShadow = true;
-        const mats = Array.isArray(o.material) ? o.material : [o.material];
+        let mats = Array.isArray(o.material) ? o.material : [o.material];
+        // lampu belakang model (material "LED_Rear"/"tail") ikut menyala terang saat mengerem
+        if (mats.some((m) => m && /led_rear|tail/i.test(m.name))) {
+          o.material = mats.map((m) => (m && /led_rear|tail/i.test(m.name) ? tailMat : m));
+          if (o.material.length === 1) o.material = o.material[0];
+          mats = Array.isArray(o.material) ? o.material : [o.material];
+        }
         const nm = mats.map((m) => (m && m.name) || '').join(' ') + ' ' + o.name;
         // material bernama "paint"/"body"/"cat" ikut warna cat yang dipilih pemain
         if (/paint|body|cat/i.test(nm)) {
@@ -102,7 +109,6 @@ const CarFactory = {
       const p = new THREE.Vector3(); w.obj.getWorldPosition(p);
       return { pivot: w.obj, spin: w.obj, front: p.z > 0, baseRot: w.obj.rotation.clone() };
     });
-    const tailMat = new THREE.MeshBasicMaterial({ color: 0x8a0010 });
     const shadow = new THREE.Mesh(new THREE.PlaneGeometry(sh.wid * 1.5, sh.len * 1.25), S.shadowMat);
     shadow.rotation.x = -Math.PI / 2; shadow.position.y = 0.04;
     root.add(shadow);
