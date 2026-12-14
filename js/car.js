@@ -139,10 +139,23 @@ const CarFactory = {
     model.position.x -= ctr.x; model.position.z -= ctr.z; model.position.y -= box.min.y;
     body.add(model);
     root.updateMatrixWorld(true);
-    // roda dari model (objek bernama wheel_FL, wheel_FR, wheel_RL, wheel_RR)
+    // roda dari model (objek bernama wheel_FL, wheel_FR, wheel_RL, wheel_RR).
+    // Tiap roda dibungkus "pivot" di titik tengahnya: pivot berbelok (sumbu tegak), roda berputar
+    // di dalamnya (sumbu as). Dulu belok & putar dipasang di objek yang sama sehingga sumbu belok
+    // ikut terputar → roda depan oleng saat berbelok. Kaliper rem (Brake_FL, …) ikut berbelok, tidak ikut berputar.
+    const brakes = [];
+    model.traverse((o) => { if (/^(brake|rem)/i.test(o.name)) brakes.push(o); });
     const wl = wheels.map((w) => {
-      const p = new THREE.Vector3(); w.obj.getWorldPosition(p);
-      return { pivot: w.obj, spin: w.obj, front: p.z > 0, baseRot: w.obj.rotation.clone() };
+      const o = w.obj, p = new THREE.Vector3(); o.getWorldPosition(p);
+      const pivot = new THREE.Group();
+      pivot.name = 'pivot_' + o.name;
+      o.parent.add(pivot);
+      pivot.position.copy(o.position);
+      pivot.updateMatrixWorld(true);
+      pivot.attach(o);
+      const tag = (o.name.match(/_(FL|FR|RL|RR)\b/i) || [])[1];
+      if (tag) brakes.filter((b) => new RegExp('_' + tag + '\\b', 'i').test(b.name)).forEach((b) => pivot.attach(b));
+      return { pivot, spin: o, front: p.z > 0, baseRot: o.rotation.clone() };
     });
     // lampu neon bawah (underglow), sama seperti mobil bawaan
     let glow = null;

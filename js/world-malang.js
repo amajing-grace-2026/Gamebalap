@@ -907,6 +907,7 @@ const MalangWorld = {
       g.fillText(text, 256, 50, 490);
       return Tex.make(c);
     };
+    const built = [];
     D.landmarks.forEach((l) => {
       if (l.custom) return; // landmark detail digambar terpisah
       const grp = new THREE.Group();
@@ -930,6 +931,64 @@ const MalangWorld = {
       grp.add(pg);
       grp.position.set(l.x, l.y, l.z); grp.rotation.y = l.rot;
       scene.add(grp);
+      built.push({ l, grp, body, glass, board });
+    });
+    this._landmarkModels(built, dark, shadows, night);
+  },
+
+  // Gedung toko & mall model Blender (models/ruko.glb, models/mall.glb) menggantikan kotak polos.
+  // Papan nama tetap dari kode (nama toko asli). Bila model gagal dimuat, kotak polos tetap dipakai.
+  LM_MODELS: {
+    shop: { url: 'models/ruko.glb', W: 22, D: 14, H: 16, sign: (l, sy) => ({ y: 6.2 * sy, z: l.d / 2 + 0.2, w: Math.min(l.w * 0.8, 17) }) },
+    mall: { url: 'models/mall.glb', W: 60, D: 40, H: 22, sign: (l, sy) => ({ y: 6.1 * sy, z: l.d / 2 + 7.15 * (l.d / 40), w: 18 }) },
+  },
+  _landmarkModels(built, dark, shadows, night) {
+    if (!THREE.GLTFLoader || !built.length) return;
+    this._lmSrc = this._lmSrc || {};
+    const ACC = [0x2f6fd0, 0xd8432f, 0x1f9a6a, 0xe0a020, 0x7a3fc8, 0x16a3c0, 0xc8306e, 0x3a4a5c];
+    const place = (b, src, spec) => {
+      const { l, grp } = b;
+      const m = src.clone(true);
+      const sx = l.w / spec.W, sz = l.d / spec.D, sy = l.h / spec.H;
+      m.scale.set(sx, sy, sz);
+      // warna aksen tiap toko berbeda (tetap sama tiap kali main: dari nama toko)
+      let hsh = 0; for (const ch of l.name) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
+      const acc = new THREE.Color(l.kind === 'mall' ? 0x8a5cc8 : ACC[hsh % ACC.length]).convertSRGBToLinear();
+      const mats = new Map();
+      m.traverse((o) => {
+        if (!o.isMesh) return;
+        o.castShadow = shadows; o.receiveShadow = shadows;
+        o.material = (Array.isArray(o.material) ? o.material : [o.material]).map((mt) => {
+          if (!mats.has(mt)) {
+            const n = mt.clone();
+            if (/Accent|Awning/i.test(mt.name)) n.color.copy(acc);
+            n.color.multiplyScalar(dark);
+            if (/Lamp/i.test(mt.name)) { n.emissive = new THREE.Color(night ? 0xfff2d6 : 0); n.emissiveIntensity = night ? 1.4 : 0; }
+            else if (/ShopGlass/i.test(mt.name)) { n.emissive = new THREE.Color(0xffe2a8); n.emissiveIntensity = night ? 0.7 : 0.1; }
+            else if (/Glass/i.test(mt.name)) { n.emissive = new THREE.Color(0xffd89a); n.emissiveIntensity = night ? 0.18 : 0; n.envMap = World.envMap || null; }
+            else n.emissive = new THREE.Color(0);
+            mats.set(mt, n);
+          }
+          return mats.get(mt);
+        });
+        if (o.material.length === 1) o.material = o.material[0];
+      });
+      grp.add(m);
+      // kotak polos diganti: sisakan alas (menutup tanah miring) & pindahkan papan nama ke bidang papan di model
+      const k = 2.2 / (l.h + 2); // alas setinggi 2,2 m: puncaknya 10 cm di atas tanah, sisanya terbenam
+      b.body.scale.y = k; b.body.position.y = 0.1 - k * l.h;
+      grp.remove(b.glass);
+      const s = spec.sign(l, sy);
+      b.board.position.set(0, s.y, s.z);
+      b.board.scale.setScalar(s.w / b.board.geometry.parameters.width);
+    };
+    ['shop', 'mall'].forEach((kind) => {
+      const list = built.filter((b) => (b.l.kind === 'mall' ? 'mall' : 'shop') === kind);
+      if (!list.length) return;
+      const spec = this.LM_MODELS[kind];
+      if (this._lmSrc[kind]) { list.forEach((b) => place(b, this._lmSrc[kind], spec)); return; }
+      new THREE.GLTFLoader().load(spec.url, (g) => { this._lmSrc[kind] = g.scene; list.forEach((b) => place(b, g.scene, spec)); },
+        undefined, (e) => console.warn('Model gedung gagal dimuat, pakai kotak polos', spec.url, e));
     });
   },
 
