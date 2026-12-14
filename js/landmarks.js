@@ -55,6 +55,8 @@ const Landmarks = {
   },
 
   // ---------------- helper
+  // model Blender (models/<nama>.glb) menggantikan bagian kotak polos di daftar hide; papan & tekstur tetap dari kode
+  _model(name, hide, parent) { GLB.swap('models/' + name + '.glb', parent || this.scene, hide || [], { dark: 1, night: this.night, shadows: this.shadow }); },
   _mesh(m, cast) { if (this.shadow) { m.castShadow = !!cast; m.receiveShadow = true; } this.scene.add(m); return m; },
   _box(w, h, d, mat, x, y, z, cast = true) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
@@ -104,7 +106,7 @@ const Landmarks = {
     const perf = this._perfTex().clone(); perf.needsUpdate = true; perf.repeat.set(W / 2.5, 14.3 / 2.5);
     const perfMat = new THREE.MeshStandardMaterial({ map: perf, roughness: 0.7 });
     // lantai dasar (lebih mundur) + fasad atas berlubang (sisi +x)
-    this._box(xf - 3 - x0, 5, W, white, (x0 + xf - 3) / 2, 2.8, zc);
+    const hide = [this._box(xf - 3 - x0, 5, W, white, (x0 + xf - 3) / 2, 2.8, zc)];
     this._box(xf - x0, 14.3, W, [perfMat, white, white, white, white, white], (x0 + xf) / 2, 12.45, zc);
     // interior bercahaya di balik kaca
     const inter = this._text(1024, 192, (g, w, h) => {
@@ -127,8 +129,8 @@ const Landmarks = {
     this._panel(inter, W - 1, 4.5, xf - 2.98, 2.6, zc, '+x', { emi: 0.35 + this.lit * 0.6, rough: 0.9 });
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(W - 1, 4.6), this._glass(0.28));
     glass.position.set(xf - 0.4, 2.65, zc); glass.rotation.y = Math.PI / 2; this.scene.add(glass);
-    [z0 + 0.5, zc - 4, z1 - 0.5].forEach((z) => this._box(0.9, 5, 0.9, white, xf - 0.4, 2.8, z));
-    this._box(0.08, 0.15, W - 1, new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.8, roughness: 0.3 }), xf - 0.4, 0.35, zc);
+    [z0 + 0.5, zc - 4, z1 - 0.5].forEach((z) => hide.push(this._box(0.9, 5, 0.9, white, xf - 0.4, 2.8, z)));
+    hide.push(this._box(0.08, 0.15, W - 1, new THREE.MeshStandardMaterial({ color: 0x9aa0a8, metalness: 0.8, roughness: 0.3 }), xf - 0.4, 0.35, zc));
     // spanduk biru besar
     const banner = this._text(1024, 560, (g, w, h) => {
       const gr = g.createLinearGradient(0, 0, w, h);
@@ -167,6 +169,7 @@ const Landmarks = {
     });
     this._panel(name, 14, 1.3, xf + 0.08, 5.45, zc, '+x', { emi: 0.4 + this.lit * 0.8 });
     // gedung pengisi di sisa blok
+    this._model('np-store', hide);
     this._filler(318, 418, 356, 482, 32, 1);
     this._filler(362, 452, 384, 482, 18, 2);
   },
@@ -177,7 +180,7 @@ const Landmarks = {
     const x0 = 358, xf = 384, z0 = 630, z1 = 662, zc = (z0 + z1) / 2, W = z1 - z0;
     const clad = new THREE.MeshStandardMaterial({ color: 0x2c3442, roughness: 0.45, metalness: 0.5, envMap: World.envMap, envMapIntensity: 0.6 });
     const light = new THREE.MeshStandardMaterial({ color: 0xdfe3e8, roughness: 0.6 });
-    this._box(xf - 2 - x0, 4.8, W, light, (x0 + xf - 2) / 2, 2.7, zc);
+    const hide = [this._box(xf - 2 - x0, 4.8, W, light, (x0 + xf - 2) / 2, 2.7, zc)];
     this._box(xf - x0, 9, W, clad, (x0 + xf) / 2, 9.6, zc);
     // jendela pita lantai 2
     const band = new THREE.Mesh(new THREE.PlaneGeometry(W - 3, 3.2), this._glass(0.85));
@@ -199,7 +202,7 @@ const Landmarks = {
     this._panel(inter, W - 1, 4.3, xf - 1.98, 2.55, zc, '+x', { emi: 0.35 + this.lit * 0.6, rough: 0.9 });
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(W - 1, 4.4), this._glass(0.25));
     glass.position.set(xf - 0.3, 2.55, zc); glass.rotation.y = Math.PI / 2; this.scene.add(glass);
-    [z0 + 0.5, zc, z1 - 0.5].forEach((z) => this._box(0.7, 4.8, 0.7, light, xf - 0.3, 2.7, z));
+    [z0 + 0.5, zc, z1 - 0.5].forEach((z) => hide.push(this._box(0.7, 4.8, 0.7, light, xf - 0.3, 2.7, z)));
     const sign = this._text(1024, 160, (g, w, h) => {
       const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#0a1a4a'); gr.addColorStop(1, '#0d2e7a');
       g.fillStyle = gr; g.fillRect(0, 0, w, h);
@@ -214,7 +217,8 @@ const Landmarks = {
     });
     this._panel(top, 12, 1.9, xf + 0.08, 12.9, zc, '+x', { alpha: true, basic: true, k: this.night ? 2 : 1.2 });
     // tiang papan nama di trotoar
-    this._box(0.3, 6, 0.3, clad, 386.5, 3.3, z0 - 2);
+    hide.push(this._box(0.3, 6, 0.3, clad, 386.5, 3.3, z0 - 2));
+    this._model('np-service', hide);
     this._panel(sign, 4, 0.7, 386.5, 6.3, z0 - 2, '+x', { emi: 0.5 + this.lit * 0.8 });
     this._filler(318, 618, 354, 682, 26, 3);
     this._filler(358, 618, 384, 626, 14, 0);
@@ -268,10 +272,11 @@ const Landmarks = {
     this.scene.add(signM);
     // pilar abu-abu di sisi depan
     const grey = new THREE.MeshStandardMaterial({ color: 0x8c9198, roughness: 0.6, metalness: 0.2, envMap: World.envMap, envMapIntensity: 0.3 });
+    const hide = [];
     for (let k = -4; k <= 4; k++) {
       const a = Math.PI + k * 0.26;
       const p = this._box(1.8, 22, 1.8, grey, cx + Math.cos(a) * (R + 0.6), 14.5, cz + Math.sin(a) * (R + 0.6));
-      p.rotation.y = -a;
+      p.rotation.y = -a; hide.push(p);
     }
     // kanopi rangka ruang (space frame) penuh lampu di pintu masuk
     this._spaceFrame(414, 434, cz - 20, cz + 20, 9.5, 11.5);
@@ -284,9 +289,10 @@ const Landmarks = {
     });
     const globeM = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.1, 1.9) });
     [[414.5, cz - 13], [414.5, cz + 13], [414.5, 620], [414.5, 680]].forEach(([x, z]) => {
-      this._box(0.18, 3.6, 0.18, grey, x, 2.1, z);
-      const gl = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 8), globeM); gl.position.set(x, 4.1, z); this.scene.add(gl);
+      hide.push(this._box(0.18, 3.6, 0.18, grey, x, 2.1, z));
+      const gl = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 8), globeM); gl.position.set(x, 4.1, z); this.scene.add(gl); hide.push(gl);
     });
+    this._model('np-mall', hide);
     [[417, 618], [417, 628], [417, 672], [417, 682], [486, 616]].forEach(([x, z], i) => this._palm(x, z, 9 + (i % 3) * 2));
     // papan bioskop di sayap (pengganti logo asli)
     const cin = this._text(512, 256, (g, w, h) => {
@@ -476,7 +482,7 @@ const Landmarks = {
     this._mesh(roof, true);
     // menara jam
     const tx = 340, tzc = (B.z0 + B.z1) / 2;
-    this._box(10, 19, 10, plain, tx, 9.8, tzc + 1);
+    const hide = [this._box(10, 19, 10, plain, tx, 9.8, tzc + 1)];
     const cap = new THREE.Mesh(new THREE.ConeGeometry(7.8, 6, 4), tile);
     cap.rotation.y = Math.PI / 4; cap.position.set(tx, 22.3, tzc + 1);
     this._mesh(cap, true);
@@ -498,19 +504,19 @@ const Landmarks = {
     });
     this._panel(sign, 26, 4, 362, 8, B.z1 + 0.08, '+z', { emi: 0.35 + this.lit * 0.7 });
     // serambi masuk
-    const por = this._box(16, 0.5, 5, plain, 362, 5.3, B.z1 + 2.5);
-    [354.5, 369.5].forEach((x) => this._box(0.8, 5, 0.8, plain, x, 2.8, B.z1 + 4.6));
+    hide.push(this._box(16, 0.5, 5, plain, 362, 5.3, B.z1 + 2.5));
+    [354.5, 369.5].forEach((x) => hide.push(this._box(0.8, 5, 0.8, plain, x, 2.8, B.z1 + 4.6)));
     // peron + kanopi
     const pf = { x0: 230, x1: 570, z0: tz + 6, z1: -110 };
     this._box(pf.x1 - pf.x0, 0.9, pf.z1 - pf.z0, conc, (pf.x0 + pf.x1) / 2, 0.45, (pf.z0 + pf.z1) / 2);
     const yl = new THREE.Mesh(new THREE.PlaneGeometry(pf.x1 - pf.x0, 0.4), new THREE.MeshBasicMaterial({ color: 0xe0b400 }));
     yl.rotation.x = -Math.PI / 2; yl.position.set((pf.x0 + pf.x1) / 2, 0.92, pf.z0 + 0.8); this.scene.add(yl);
     const canopyM = new THREE.MeshStandardMaterial({ color: 0x5f6f62, roughness: 0.6, metalness: 0.4, side: THREE.DoubleSide });
-    this._box(pf.x1 - pf.x0 - 20, 0.3, 15, canopyM, (pf.x0 + pf.x1) / 2, 6, (pf.z0 + pf.z1) / 2 - 0.5);
+    hide.push(this._box(pf.x1 - pf.x0 - 20, 0.3, 15, canopyM, (pf.x0 + pf.x1) / 2, 6, (pf.z0 + pf.z1) / 2 - 0.5));
     const colM = new THREE.MeshStandardMaterial({ color: 0x3d4a40, metalness: 0.6, roughness: 0.4 });
-    for (let x = pf.x0 + 15; x < pf.x1 - 10; x += 14) this._box(0.4, 5.1, 0.4, colM, x, 3.4, (pf.z0 + pf.z1) / 2);
+    for (let x = pf.x0 + 15; x < pf.x1 - 10; x += 14) hide.push(this._box(0.4, 5.1, 0.4, colM, x, 3.4, (pf.z0 + pf.z1) / 2));
     const lampM = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.8, 1.7) });
-    for (let x = pf.x0 + 20; x < pf.x1 - 15; x += 14) this._box(2.4, 0.12, 0.3, lampM, x, 5.8, (pf.z0 + pf.z1) / 2, false);
+    for (let x = pf.x0 + 20; x < pf.x1 - 15; x += 14) hide.push(this._box(2.4, 0.12, 0.3, lampM, x, 5.8, (pf.z0 + pf.z1) / 2, false));
     // pagar pembatas pelataran - peron
     const fenceM = new THREE.MeshStandardMaterial({ color: 0x2f3a35, metalness: 0.7, roughness: 0.4 });
     this._box(P.x1 - B.x1, 0.12, 0.12, fenceM, (B.x1 + P.x1) / 2, 1.9, P.z0 - 0.5);
@@ -518,9 +524,9 @@ const Landmarks = {
     for (let x = B.x1; x <= P.x1; x += 3) this._box(0.12, 2, 0.12, fenceM, x, 1, P.z0 - 0.5, false);
     // lampu pelataran
     [[330, -40], [470, -40], [400, -80], [330, -80], [470, -80]].forEach(([x, z]) => {
-      this._box(0.25, 8, 0.25, World.metalMat, x, 4, z);
-      this._box(1.6, 0.25, 0.8, lampM, x, 8, z, false);
+      hide.push(this._box(0.25, 8, 0.25, World.metalMat, x, 4, z), this._box(1.6, 0.25, 0.8, lampM, x, 8, z, false));
     });
+    this._model('np-stasiun', hide);
     this._rails(tz);
     this.train = this._makeTrain();
     this.trainState = { x: -1400, v: 22, dwell: 0, stopped: false, horn: 0 };
@@ -567,19 +573,21 @@ const Landmarks = {
       rf.scale.set(1, 0.35, 1);
       rf.position.y = 4.2;
       car.add(rf);
+      const hideCar = [];
       [-L * 0.32, L * 0.32].forEach((o) => {
         const bog = new THREE.Mesh(new THREE.BoxGeometry(3, 0.8, 2.2), dark);
-        bog.position.set(o, 0.75, 0); car.add(bog);
+        bog.position.set(o, 0.75, 0); car.add(bog); hideCar.push(bog);
       });
       if (isLoco) {
         const nose = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.6, 2.9), new THREE.MeshStandardMaterial({ color: 0x1d4fa0, roughness: 0.4, metalness: 0.4, envMap: env }));
-        nose.position.set(L / 2 + 0.6, 2.3, 0); car.add(nose);
+        nose.position.set(L / 2 + 0.6, 2.3, 0); car.add(nose); hideCar.push(nose);
         const ws = new THREE.Mesh(new THREE.BoxGeometry(0.1, 1.1, 2.4), new THREE.MeshStandardMaterial({ color: 0x0b1018, roughness: 0.05, metalness: 0.9, envMap: env }));
         ws.position.set(L / 2 + 0.05, 3.4, 0); car.add(ws);
         [-0.9, 0.9].forEach((z) => Airport._light(car, L / 2 + 1.75, 1.6, z, 0xfff4dc, 2.4, 3));
       } else {
         [-0.9, 0.9].forEach((z) => Airport._light(car, -L / 2 - 0.05, 1.4, z, 0xff2020, 0.8, 1.5));
       }
+      this._model(isLoco ? 'np-lokomotif' : 'np-gerbong', hideCar, car);
       car.position.x = -i * (L + gap);
       g.add(car);
     }
@@ -598,11 +606,8 @@ const Landmarks = {
     const fore = new THREE.Mesh(new THREE.PlaneGeometry(20, 70), new THREE.MeshStandardMaterial({ map: paver, roughness: 0.9 }));
     fore.rotation.x = -Math.PI / 2; fore.position.set(424, 0.31, 350); fore.receiveShadow = true; this.scene.add(fore);
     // lantai dasar gelap + lantai atas kaca + atap kantilever
-    this._box(36, 5.5, 64, dark, 454, 3.05, 350);
-    this._box(42, 0.6, 64, darker, 451, 5.8, 350);
-    this._box(44, 1.4, 64, dark, 450, 11.8, 350);
-    this._box(38, 5, 0.6, dark, 453, 8.6, 318.3);
-    this._box(38, 5, 0.6, dark, 453, 8.6, 381.7);
+    const hide = [this._box(36, 5.5, 64, dark, 454, 3.05, 350), this._box(42, 0.6, 64, darker, 451, 5.8, 350), this._box(44, 1.4, 64, dark, 450, 11.8, 350),
+      this._box(38, 5, 0.6, dark, 453, 8.6, 318.3), this._box(38, 5, 0.6, dark, 453, 8.6, 381.7)];
     const inter = this._text(1024, 160, (g, w, h) => {
       g.fillStyle = '#2e333b'; g.fillRect(0, 0, w, h);
       g.fillStyle = '#1d2026'; g.fillRect(0, 0, w, h * 0.28);
@@ -620,7 +625,7 @@ const Landmarks = {
     this._panel(inter, 60, 4.8, 436.4, 8.4, 350, '-x', { emi: 0.45 + this.lit * 0.7, rough: 0.9 });
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(62, 5), this._glass(0.3));
     glass.position.set(434, 8.6, 350); glass.rotation.y = -Math.PI / 2; this.scene.add(glass);
-    for (let z = 320; z <= 380; z += 12) this._box(0.12, 5, 0.12, darker, 433.95, 8.6, z, false);
+    for (let z = 320; z <= 380; z += 12) hide.push(this._box(0.12, 5, 0.12, darker, 433.95, 8.6, z, false));
     // plafon kayu dengan lampu sorot kecil
     const wood = this._text(256, 512, (g, w, h) => {
       g.fillStyle = '#8a5a34'; g.fillRect(0, 0, w, h);
@@ -659,7 +664,8 @@ const Landmarks = {
     door.position.set(435.9, 1.9, 326); door.rotation.y = -Math.PI / 2; this.scene.add(door);
     // tangga lebar ke lantai 2 dengan spanduk merah
     const step = new THREE.MeshStandardMaterial({ color: 0x5a5854, roughness: 0.85 });
-    for (let k = 0; k < 13; k++) this._box(1.15, 0.45 * (k + 1), 6, step, 421 + k * 1.1, 0.3 + 0.225 * (k + 1), 343);
+    for (let k = 0; k < 13; k++) hide.push(this._box(1.15, 0.45 * (k + 1), 6, step, 421 + k * 1.1, 0.3 + 0.225 * (k + 1), 343));
+    this._model('np-calosa', hide);
     const ban = this._text(512, 96, (g, w, h) => {
       g.fillStyle = '#c3221c'; g.fillRect(0, 0, w, h);
       for (let i = 0; i < 9; i++) { g.fillStyle = ['#ffd400', '#ffffff', '#2a6bff'][i % 3]; g.beginPath(); g.arc(30 + i * 56, h / 2, 16, 0, Math.PI * 2); g.fill(); }
@@ -779,16 +785,18 @@ const Landmarks = {
     }
     shops.forEach((s) => this._shop(s, rnd));
     // lampu jalan klasik, bangku, pohon peneduh, pot bunga
-    const iron = new GeoBatch(), lantern = new GeoBatch(true), wood = new GeoBatch(), leaves = new GeoBatch(true);
+    const iron = new GeoBatch(), lampI = new GeoBatch(), lantern = new GeoBatch(true), wood = new GeoBatch(), leaves = new GeoBatch(true);
+    const lampPos = [];
     const glowPos = [];
     for (let cz = 1; cz <= 4; cz++) {
       for (let z = cz * 100 + 20; z <= cz * 100 + 80; z += 15) {
         [186.6, 213.4].forEach((x) => {
-          iron.box(x, 0.55, z, 0.5, 0.5, 0.5);
-          iron.box(x, 2.4, z, 0.16, 4.2, 0.16);
-          iron.box(x, 4.45, z, 0.1, 0.1, 1.5);
+          lampPos.push(x, z);
+          lampI.box(x, 0.55, z, 0.5, 0.5, 0.5);
+          lampI.box(x, 2.4, z, 0.16, 4.2, 0.16);
+          lampI.box(x, 4.45, z, 0.1, 0.1, 1.5);
           [-0.7, 0.7].forEach((o) => {
-            iron.box(x, 4.95, z + o, 0.42, 0.08, 0.42);
+            lampI.box(x, 4.95, z + o, 0.42, 0.08, 0.42);
             lantern.box(x, 4.65, z + o, 0.32, 0.5, 0.32, { color: [1, 0.85, 0.55] });
             glowPos.push(x, 4.65, z + o);
           });
@@ -810,9 +818,18 @@ const Landmarks = {
         });
       }
     }
-    this._mesh(new THREE.Mesh(iron.build(), new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.5, metalness: 0.6 })), true);
+    const ironM = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.5, metalness: 0.6 });
+    this._mesh(new THREE.Mesh(iron.build(), ironM), true);
     const lk = this.night ? 2.2 : World.timeKey === 'dusk' ? 1.6 : 1;
-    this.scene.add(new THREE.Mesh(lantern.build(), new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(lk, lk, lk) })));
+    const lampMesh = this._mesh(new THREE.Mesh(lampI.build(), ironM), true);
+    const lantMesh = new THREE.Mesh(lantern.build(), new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(lk, lk, lk) }));
+    this.scene.add(lantMesh);
+    // lampu jalan kolonial model Blender menggantikan versi kotak
+    GLB.load('models/np-lampu-kolonial.glb', (src) => {
+      const o = { dark: 1, night: this.night, shadows: this.shadow };
+      for (let i = 0; i < lampPos.length; i += 2) { const m = GLB.prep(src, o); m.position.set(lampPos[i], 0, lampPos[i + 1]); this.scene.add(m); }
+      this.scene.remove(lampMesh, lantMesh);
+    });
     this._mesh(new THREE.Mesh(wood.build(), new THREE.MeshStandardMaterial({ color: 0x6b4a2a, roughness: 0.9 })), true);
     this._mesh(new THREE.Mesh(leaves.build(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true, side: THREE.DoubleSide })), true);
     if (World.T.pools > 0) {
@@ -826,12 +843,13 @@ const Landmarks = {
   _gapura(z, nm) {
     const col = new THREE.MeshStandardMaterial({ color: 0x3a2a1e, roughness: 0.7 });
     const cream = new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.8 });
+    const hide = [];
     [184.5, 215.5].forEach((x) => {
-      this._box(1.4, 7.5, 1.4, cream, x, 4.05, z);
-      this._box(1.8, 0.6, 1.8, col, x, 7.9, z);
-      this._box(1.8, 0.8, 1.8, col, x, 0.7, z);
+      hide.push(this._box(1.4, 7.5, 1.4, cream, x, 4.05, z), this._box(1.8, 0.6, 1.8, col, x, 7.9, z), this._box(1.8, 0.8, 1.8, col, x, 0.7, z));
     });
-    this._box(33, 1.6, 1.0, col, 200, 8.6, z);
+    hide.push(this._box(33, 1.6, 1.0, col, 200, 8.6, z));
+    const gp = new THREE.Group(); gp.position.set(200, 0, z); this.scene.add(gp);
+    this._model('np-gapura', hide, gp);
     const t = this._text(1024, 96, (g, w, h) => {
       g.fillStyle = '#3a2a1e'; g.fillRect(0, 0, w, h);
       g.fillStyle = '#f2d9a0'; g.font = 'bold 64px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -983,6 +1001,7 @@ const Landmarks = {
       car.position.set(fx + 6, 0.3, z); car.rotation.y = -Math.PI / 2;
       this.scene.add(car);
     });
+    this._model('np-hotel');
     this._filler(244, 216, 284, 284, 22, 1);
   },
 

@@ -943,36 +943,15 @@ const MalangWorld = {
     mall: { url: 'models/mall.glb', W: 60, D: 40, H: 22, sign: (l, sy) => ({ y: 6.1 * sy, z: l.d / 2 + 7.15 * (l.d / 40), w: 18 }) },
   },
   _landmarkModels(built, dark, shadows, night) {
-    if (!THREE.GLTFLoader || !built.length) return;
-    this._lmSrc = this._lmSrc || {};
+    if (!built.length) return;
     const ACC = [0x2f6fd0, 0xd8432f, 0x1f9a6a, 0xe0a020, 0x7a3fc8, 0x16a3c0, 0xc8306e, 0x3a4a5c];
     const place = (b, src, spec) => {
       const { l, grp } = b;
-      const m = src.clone(true);
       const sx = l.w / spec.W, sz = l.d / spec.D, sy = l.h / spec.H;
-      m.scale.set(sx, sy, sz);
       // warna aksen tiap toko berbeda (tetap sama tiap kali main: dari nama toko)
       let hsh = 0; for (const ch of l.name) hsh = (hsh * 31 + ch.charCodeAt(0)) >>> 0;
-      const acc = new THREE.Color(l.kind === 'mall' ? 0x8a5cc8 : ACC[hsh % ACC.length]).convertSRGBToLinear();
-      const mats = new Map();
-      m.traverse((o) => {
-        if (!o.isMesh) return;
-        o.castShadow = shadows; o.receiveShadow = shadows;
-        o.material = (Array.isArray(o.material) ? o.material : [o.material]).map((mt) => {
-          if (!mats.has(mt)) {
-            const n = mt.clone();
-            if (/Accent|Awning/i.test(mt.name)) n.color.copy(acc);
-            n.color.multiplyScalar(dark);
-            if (/Lamp/i.test(mt.name)) { n.emissive = new THREE.Color(night ? 0xfff2d6 : 0); n.emissiveIntensity = night ? 1.4 : 0; }
-            else if (/ShopGlass/i.test(mt.name)) { n.emissive = new THREE.Color(0xffe2a8); n.emissiveIntensity = night ? 0.7 : 0.1; }
-            else if (/Glass/i.test(mt.name)) { n.emissive = new THREE.Color(0xffd89a); n.emissiveIntensity = night ? 0.18 : 0; n.envMap = World.envMap || null; }
-            else n.emissive = new THREE.Color(0);
-            mats.set(mt, n);
-          }
-          return mats.get(mt);
-        });
-        if (o.material.length === 1) o.material = o.material[0];
-      });
+      const m = GLB.prep(src, { dark, night, shadows, acc: l.kind === 'mall' ? 0x8a5cc8 : ACC[hsh % ACC.length] });
+      m.scale.set(sx, sy, sz);
       grp.add(m);
       // kotak polos diganti: sisakan alas (menutup tanah miring) & pindahkan papan nama ke bidang papan di model
       const k = 2.2 / (l.h + 2); // alas setinggi 2,2 m: puncaknya 10 cm di atas tanah, sisanya terbenam
@@ -984,11 +963,7 @@ const MalangWorld = {
     };
     ['shop', 'mall'].forEach((kind) => {
       const list = built.filter((b) => (b.l.kind === 'mall' ? 'mall' : 'shop') === kind);
-      if (!list.length) return;
-      const spec = this.LM_MODELS[kind];
-      if (this._lmSrc[kind]) { list.forEach((b) => place(b, this._lmSrc[kind], spec)); return; }
-      new THREE.GLTFLoader().load(spec.url, (g) => { this._lmSrc[kind] = g.scene; list.forEach((b) => place(b, g.scene, spec)); },
-        undefined, (e) => console.warn('Model gedung gagal dimuat, pakai kotak polos', spec.url, e));
+      if (list.length) GLB.load(this.LM_MODELS[kind].url, (src) => list.forEach((b) => place(b, src, this.LM_MODELS[kind])));
     });
   },
 
@@ -1189,7 +1164,7 @@ const MalangWorld = {
     apron.rotation.x = -Math.PI / 2; apron.position.set(sgn * 13, 0.2, D / 2 + 4.2); apron.receiveShadow = shadows; g.add(apron);
     // badan bangunan
     const wall = std({ color: lin(0xd6d6d2) });
-    box(g, W, 5, D, wall, 0, 2.5, 0);
+    const hide = [box(g, W, 5, D, wall, 0, 2.5, 0)];
     // kanopi abu-abu dengan huruf emas "IJEN COMPUTER"
     const fasc = cv(1024, 160, (c, w, h) => {
       const gr = c.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#e9eaeb'); gr.addColorStop(1, '#b9bcbf'); c.fillStyle = gr; c.fillRect(0, 0, w, h);
@@ -1198,14 +1173,14 @@ const MalangWorld = {
       const g2 = c.createLinearGradient(0, 40, 0, 120); g2.addColorStop(0, '#ffe08a'); g2.addColorStop(1, '#c8901e'); c.fillStyle = g2; c.fillText('IJEN COMPUTER', w / 2 - 40, h / 2 + 4);
     });
     const canW = W - 2.4;
-    const canopy = box(g, canW, 2.6, 1.6, std({ color: lin(0xcfd1d3) }), -sgn * 1.2, 5.6, D / 2 + 0.3);
+    hide.push(box(g, canW, 2.6, 1.6, std({ color: lin(0xcfd1d3) }), -sgn * 1.2, 5.6, D / 2 + 0.3));
     plane(g, canW, 2.6, new THREE.MeshStandardMaterial({ map: fasc, emissiveMap: fasc, emissive: 0xffffff, emissiveIntensity: night ? 0.55 : 0.05, color: grey, roughness: 0.6 }), -sgn * 1.2, 5.6, D / 2 + 1.12);
     // bukaan toko (gelap, rak & poster) + tiang samping
     const inside = cv(512, 192, (c, w, h) => { c.fillStyle = '#1c1f24'; c.fillRect(0, 0, w, h);
       for (let i = 0; i < 9; i++) { c.fillStyle = ['#2f6fd0', '#e9eef5', '#0a3d7a', '#f2c230', '#3a3f48'][i % 5]; c.fillRect(20 + i * 54, 40 + (i % 3) * 8, 34, 90); }
       c.fillStyle = '#c9a86a'; c.fillRect(0, 150, w, 14); c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(0, 0, w, 24); });
     plane(g, canW - 1.2, 4.2, new THREE.MeshStandardMaterial({ map: inside, emissiveMap: inside, emissive: 0xffffff, emissiveIntensity: night ? 0.8 : 0.15, color: grey }), -sgn * 1.2, 2.25, D / 2 + 0.02);
-    box(g, 0.6, 4.4, 0.6, wall, -sgn * (W / 2 - 0.3), 2.2, D / 2 + 0.2);
+    hide.push(box(g, 0.6, 4.4, 0.6, wall, -sgn * (W / 2 - 0.3), 2.2, D / 2 + 0.2));
     // pylon cokelat berusuk dengan papan merek
     const rib = cv(64, 256, (c, w, h) => { c.fillStyle = '#7d4f42'; c.fillRect(0, 0, w, h); for (let x = 0; x < w; x += 8) { c.fillStyle = 'rgba(0,0,0,0.22)'; c.fillRect(x, 0, 3, h); } }, true);
     const brands = cv(256, 1024, (c, w, h) => {
@@ -1221,19 +1196,21 @@ const MalangWorld = {
     const pyl = new THREE.Group(); pyl.position.set(sgn * (W / 2 - 0.2), 0, D / 2 + 1.6); g.add(pyl);
     box(pyl, 2.2, 10, 1.3, std({ map: rib, color: grey }), 0, 5, 0);
     plane(pyl, 2.2, 8.6, new THREE.MeshStandardMaterial({ map: brands, emissiveMap: brands, emissive: 0xffffff, emissiveIntensity: night ? 0.6 : 0.04, color: grey, roughness: 0.7 }), 0, 5.4, 0.66);
-    box(pyl, 2.6, 0.5, 1.6, std({ color: lin(0x8c8a86) }), 0, 0.25, 0);
+    hide.push(box(pyl, 2.6, 0.5, 1.6, std({ color: lin(0x8c8a86) }), 0, 0.25, 0));
     // gapura abu-hijau di sisi kiri toko
     const gate = std({ color: lin(0x9fb3aa) });
-    box(g, 1.8, 6.5, 1.8, gate, -sgn * (W / 2 + 3.5), 3.25, D / 2 + 2.5);
-    box(g, 2.3, 0.6, 2.3, gate, -sgn * (W / 2 + 3.5), 6.8, D / 2 + 2.5);
+    hide.push(box(g, 1.8, 6.5, 1.8, gate, -sgn * (W / 2 + 3.5), 3.25, D / 2 + 2.5));
+    hide.push(box(g, 2.3, 0.6, 2.3, gate, -sgn * (W / 2 + 3.5), 6.8, D / 2 + 2.5));
     scene.add(g);
+    // model Blender (badan, kanopi, kusen, gapura, rangka pylon); papan & huruf tetap dari kode di atas
+    GLB.swap('models/ijen-computer.glb', g, hide, { sx: sgn, dark, night, shadows });
 
     // ---- Indomaret di sebelahnya (atap rendah, pita warna merah-kuning-biru)
     const m = new THREE.Group();
     m.position.set(J.im.x, J.y - 0.02, J.im.z); m.rotation.y = J.rot;
     const MW = 26, MD = 14;
-    box(m, MW, 4.6, MD, std({ color: lin(0xefeee9) }), 0, 2.3, 0);
-    box(m, MW + 0.4, 0.35, MD + 2, std({ color: lin(0xdedcd5) }), 0, 4.75, 0.9);
+    const hide2 = [box(m, MW, 4.6, MD, std({ color: lin(0xefeee9) }), 0, 2.3, 0),
+      box(m, MW + 0.4, 0.35, MD + 2, std({ color: lin(0xdedcd5) }), 0, 4.75, 0.9)];
     const stripe = cv(512, 64, (c, w, h) => { c.fillStyle = '#f3f1ea'; c.fillRect(0, 0, w, h);
       [['#d6312d', 10], ['#f2c12e', 24], ['#2b4fa8', 38], ['#ef8a23', 50]].forEach(([col, y]) => { c.fillStyle = col; c.fillRect(0, y, w, 7); }); });
     plane(m, MW + 0.4, 1.6, new THREE.MeshBasicMaterial({ map: stripe, color: grey.clone().multiplyScalar(glow) }), 0, 4.0, MD / 2 + 1.92);
@@ -1241,7 +1218,7 @@ const MalangWorld = {
       for (let i = 0; i < 12; i++) { c.fillStyle = ['#e6e6e6', '#45b649', '#f2c12e', '#2b4fa8'][i % 4]; c.fillRect(8 + i * 42, 30, 30, 70); }
       c.fillStyle = '#ffffff'; for (let i = 0; i < 6; i++) c.fillRect(i * 86, 0, 6, h); });
     plane(m, MW - 2, 3, new THREE.MeshStandardMaterial({ map: shop, emissiveMap: shop, emissive: 0xffffff, emissiveIntensity: night ? 0.9 : 0.25, color: grey }), 0, 1.6, MD / 2 + 0.02);
-    for (let i = -2; i <= 2; i++) box(m, 0.4, 3.5, 0.4, std({ color: lin(0xf3f1ea) }), i * (MW / 4.4), 1.75, MD / 2 + 1.7);
+    for (let i = -2; i <= 2; i++) hide2.push(box(m, 0.4, 3.5, 0.4, std({ color: lin(0xf3f1ea) }), i * (MW / 4.4), 1.75, MD / 2 + 1.7));
     // papan nama berdiri di tepi jalan
     const logo = cv(512, 256, (c, w, h) => { c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h);
       [['#d6312d', 0], ['#f2c12e', 22]].forEach(([col, y]) => { c.fillStyle = col; c.fillRect(0, y, w, 16); });
@@ -1249,12 +1226,13 @@ const MalangWorld = {
       c.fillStyle = '#c8282b'; c.font = 'italic bold 92px Georgia, serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('Indomaret', w / 2, 116);
       c.fillStyle = '#fff'; c.font = 'bold 34px Arial'; c.fillText('24 JAM', w / 2, 226); });
     const sg = new THREE.Group(); sg.position.set(-sgn * (MW / 2 - 1), 0, MD / 2 + 6.5); m.add(sg);
-    box(sg, 0.25, 6.5, 0.25, World.metalMat, -1.9, 3.25, 0); box(sg, 0.25, 6.5, 0.25, World.metalMat, 1.9, 3.25, 0);
+    hide2.push(box(sg, 0.25, 6.5, 0.25, World.metalMat, -1.9, 3.25, 0), box(sg, 0.25, 6.5, 0.25, World.metalMat, 1.9, 3.25, 0));
     const lb = new THREE.MeshBasicMaterial({ map: logo, side: THREE.DoubleSide, color: grey.clone().multiplyScalar(glow) });
     plane(sg, 4.4, 2.2, lb, 0, 5.5, 0.15);
     const apr2 = new THREE.Mesh(new THREE.PlaneGeometry(MW + 2, 9), std({ map: pav, color: grey }));
     apr2.rotation.x = -Math.PI / 2; apr2.position.set(0, 0.21, MD / 2 + 4.5); apr2.receiveShadow = shadows; m.add(apr2);
     scene.add(m);
+    GLB.swap('models/indomaret.glb', m, hide2, { sx: sgn, dark, night, shadows });
   },
 
   // ---------------- TAMAN SIMPANG BALAPAN (dari foto): taman bundar berpagar tanaman, patung di tengah
@@ -1366,12 +1344,19 @@ const MalangWorld = {
     const sm = new THREE.Mesh(new THREE.PlaneGeometry(11, 1.7), new THREE.MeshStandardMaterial({ map: sign, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide, color: grey, emissive: 0x551010, emissiveIntensity: night ? 0.6 : 0 }));
     const sr = R - 1.85; sm.position.set(Math.sin(face + 0.3) * sr, 1.25, Math.cos(face + 0.3) * sr); sm.rotation.y = face + 0.3; g.add(sm);
     // lampu taman bola putih
-    const lampM = new THREE.MeshBasicMaterial({ color: night ? 0xfff6dd : 0xe8e8e0 });
+    const lampM = new THREE.MeshBasicMaterial({ color: night ? 0xfff6dd : 0xe8e8e0 }), lamps = [];
     for (let i = 0; i < 6; i++) {
       const a = face + 0.6 + i * (Math.PI / 3), r = R - 5;
       const lp = add(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 2.6, 6).translate(0, 1.3, 0), World.metalMat), false); lp.position.set(Math.sin(a) * r, 0.5, Math.cos(a) * r);
       const ball = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 10), lampM); ball.position.set(lp.position.x, 3.2, lp.position.z); g.add(ball);
+      lamps.push(lp, ball);
     }
+    // model Blender: patung + alas berprasasti, dan tiang lampu taman klasik
+    const mo = { dark, night, shadows };
+    GLB.swap('models/taman-patung.glb', st, st.children.slice(), mo);
+    GLB.load('models/lampu-taman.glb', (src) => {
+      for (let i = 0; i < lamps.length; i += 2) { const m = GLB.prep(src, mo); m.position.copy(lamps[i].position); g.add(m); g.remove(lamps[i], lamps[i + 1]); }
+    });
     if (night && World.quality !== 'low') { const L = new THREE.PointLight(0xffe2b0, 1.4, 30, 2); L.position.set(0, 6, 0); g.add(L); }
     scene.add(g);
   },
