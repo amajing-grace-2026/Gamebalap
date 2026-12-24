@@ -15,6 +15,7 @@ const MalangWorld = {
     if (!D) return false;
     this.D = D;
     this.active = true;
+    this._useReal();
     this._prepTerrain();
     this._prepRoads();
     this._customIjen();
@@ -65,11 +66,24 @@ const MalangWorld = {
     return true;
   },
 
+  // Denah kota ASLI (js/malang-real.js): menggantikan rumah & pohon acak bawaan malang-data.js
+  _useReal() {
+    const D = this.D, Q = window.MALANG_REAL;
+    if (!Q || D.real) return;
+    const A = Q.rects, B = [];
+    for (let i = 0; i < A.length; i += 8) B.push([A[i] / 10, A[i + 1] / 10, A[i + 2] / 10, A[i + 3] / 10, A[i + 4] / 10, A[i + 5] / 10, A[i + 6] / 100, (i / 8 * 7 + A[i + 3]) % 6, A[i + 7]]);
+    D.buildings = B;
+    D.trees = Q.oldTrees.slice();
+    D.real = Q;
+    for (let i = 0; i < Q.trees.length; i += 2) { const x = Q.trees[i] / 10, z = Q.trees[i + 1] / 10; D.trees.push([x, 0, z, 0]); }
+    this._treeY = Q.oldTrees.length; // tinggi tanah pohon baru diisi setelah medan siap
+  },
   // ------------------------------------------------------------------ medan
   _prepTerrain() {
     const T = this.D.terrain;
     this.T = T;
     this.bounds = { x0: T.x0, z0: T.z0, x1: T.x0 + (T.nx - 1) * T.step, z1: T.z0 + (T.nz - 1) * T.step };
+    if (this._treeY != null) for (let i = this._treeY; i < this.D.trees.length; i++) { const t = this.D.trees[i]; t[1] = this.terrainH(t[0], t[2]) - 0.1; }
   },
   // interpolasi sama persis dengan segitiga mesh medan (diagonal b–c)
   terrainH(x, z) {
@@ -205,6 +219,14 @@ const MalangWorld = {
       put(o);
     });
     this.removedBuildings = removed;
+    // bangunan berdenah tak beraturan: tiap sisi dinding = kotak tipis
+    if (D.real) D.real.polys.forEach((q) => {
+      if (this._cleared(q[3] / 10, q[4] / 10, 8)) { q.skip = true; return; }
+      for (let i = 3; i < q.length; i += 2) {
+        const j = i + 2 < q.length ? i + 2 : 3, ax = q[i] / 10, az = q[i + 1] / 10, bx = q[j] / 10, bz = q[j + 1] / 10, a = Math.atan2(-(bz - az), bx - ax);
+        put({ x: (ax + bx) / 2, z: (az + bz) / 2, hw: Math.hypot(bx - ax, bz - az) / 2, hd: 0.3, c: Math.cos(a), s: Math.sin(a) });
+      }
+    });
     D.landmarks.forEach((l) => put({ x: l.x, z: l.z, hw: l.w / 2, hd: l.d / 2, c: Math.cos(l.rot), s: Math.sin(l.rot) }));
     (this.extraBoxes || []).forEach((o) => put(o));
     // pulau bundaran: oktagon dari dua kotak
@@ -536,11 +558,15 @@ const MalangWorld = {
     {
       const TT = this.T, g = new THREE.BufferGeometry(), pos = new Float32Array(TT.nx * TT.nz * 3), col = new Float32Array(TT.nx * TT.nz * 3), idx = [];
       const c1 = lin(0x3f6a2c), c2 = lin(0x5d7a36), c3 = lin(0x7d6d4c), c = new THREE.Color();
+      // permukiman (tanah/semen), taman, sawah, hutan, air — dari tata guna lahan OSM
+      const GROUND = [[0x8e8a82, 0x7f7c74], [0x4c7a30, 0x5f8a3a], [0x7c9a3c, 0x93a548], [0x31592a, 0x41692f], [0x4a665c, 0x54706a]].map((q) => q.map(lin));
       for (let j = 0; j < TT.nz; j++) for (let i = 0; i < TT.nx; i++) {
         const k = j * TT.nx + i, h = TT.h[k];
         pos[k * 3] = TT.x0 + i * TT.step; pos[k * 3 + 1] = h; pos[k * 3 + 2] = TT.z0 + j * TT.step;
         const n = (Math.sin(i * 1.7 + j * 0.9) + Math.sin(i * 0.31 - j * 0.53) * 1.4) * 0.25 + 0.5;
-        c.copy(c1).lerp(c2, n).lerp(c3, U.clamp((h - 70) / 60, 0, 1) * 0.5).multiplyScalar(dark);
+        c.copy(c1).lerp(c2, n).lerp(c3, U.clamp((h - 70) / 60, 0, 1) * 0.5);
+        if (D.real) { const g0 = GROUND[+D.real.cls[k]] || GROUND[0]; c.copy(g0[0]).lerp(g0[1], n); }
+        c.multiplyScalar(dark);
         col[k * 3] = c.r; col[k * 3 + 1] = c.g; col[k * 3 + 2] = c.b;
       }
       for (let j = 0; j < TT.nz - 1; j++) for (let i = 0; i < TT.nx - 1; i++) { const a = j * TT.nx + i, b = a + 1, cc = a + TT.nx, d = cc + 1; idx.push(a, cc, b, b, cc, d); }
@@ -678,7 +704,8 @@ const MalangWorld = {
         return { map: Tex.make(c), emi: Tex.make(e) };
       })();
       const side = new THREE.MeshStandardMaterial({ map: win.map, emissiveMap: win.emi, emissive: 0xffffff, emissiveIntensity: night ? 0.6 : dusk ? 0.35 : 0, roughness: 0.85, color: new THREE.Color(dark, dark, dark) });
-      const roof = new THREE.MeshStandardMaterial({ color: lin(0x9a5a3c).multiplyScalar(dark), roughness: 0.9 });
+      const roof = new THREE.MeshStandardMaterial({ color: lin(D.real ? 0x8f8a80 : 0x9a5a3c).multiplyScalar(dark), roughness: 0.9 });
+      if (D.real) this._bays(side, 3.6, 3.4, win);
       // kotak dengan 2 grup saja (dinding, atap datar) → 2 draw call per petak, bukan 6
       const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
       {
@@ -689,15 +716,15 @@ const MalangWorld = {
       }
       const HOUSE = [0xe9e2d0, 0xd8c9a8, 0xc9d3d6, 0xf0d9c4, 0xbfc7b3, 0xe2d5e0].map(lin);
       const q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
-      const kept = [];
+      const kept = [], sk = D.real ? 3 : 1; // pondasi masuk ke tanah miring
       B.forEach((b, i) => { if (keep[i]) kept.push(b); });
       this._tiled(scene, geo, [side, roof], kept.length, (k, m, c) => {
         const b = kept[k];
-        q.setFromAxisAngle(Y, b[6]); s.set(b[3], b[5] + 1, b[4]); p.set(b[0], b[1] - 1, b[2]);
+        q.setFromAxisAngle(Y, b[6]); s.set(b[3], b[5] + sk, b[4]); p.set(b[0], b[1] - sk, b[2]);
         m.compose(p, q, s); c.copy(HOUSE[b[7]] || HOUSE[0]);
       }, { color: true, cast: shadows, receive: shadows });
       // atap genteng limasan untuk rumah (≤ 10 m); gedung tinggi tetap beratap datar
-      const houses = kept.filter((b) => b[5] <= 10);
+      const houses = kept.filter((b) => (D.real ? b[5] <= 8 && b[3] * b[4] < 420 && (!b[8] || b[5] < 5) : b[5] <= 10));
       const rg = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4).translate(0, 0.5, 0);
       const TILE = [0xa4512f, 0x8e3f27, 0xb5653a, 0x7a4a3a, 0x9b5a3e, 0x5c5f66].map(lin);
       this._tiled(scene, rg, new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true, color: new THREE.Color(dark, dark, dark) }), houses.length, (k, m, c) => {
@@ -707,6 +734,7 @@ const MalangWorld = {
         m.compose(p, q, s); c.copy(TILE[(k * 7 + b[7]) % TILE.length]);
       }, { color: true, cast: shadows });
       World.buildingMats = [side];
+      if (D.real) this._realCity(scene, { kept, geo, side, roof, dark, night, dusk, shadows, quality, lin, HOUSE });
     }
 
     // ---- pohon
@@ -774,6 +802,110 @@ const MalangWorld = {
     this.viewDist = Math.min(World.far || 6000, 2.1 / scene.fog.density);
     this._tt = 0;
     this._mapCanvas();
+  },
+
+  // jendela berukuran nyata: tekstur diulang tiap bw meter × bh meter sesuai ukuran tiap bangunan
+  _bays(mat, bw, bh, win) {
+    if (win) {
+      [win.map, win.emi].forEach((t, k) => {
+        const c = t.image, g = c.getContext('2d'); // 2×2 bukaan supaya nyala lampu tidak seragam
+        g.fillStyle = k ? '#000' : '#fff'; g.fillRect(0, 0, 64, 64);
+        for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) {
+          const x = i * 32 + 8, y = j * 32 + 7, on = (i + j) % 2;
+          if (!k) { g.fillStyle = '#d9d6cf'; g.fillRect(x - 2, y - 2, 20, 20); }
+          g.fillStyle = k ? (on ? '#ffcf86' : '#120d05') : '#4d5862'; g.fillRect(x, y, 16, 16);
+          if (!k) { g.fillStyle = '#c9c6bf'; g.fillRect(x + 7, y, 2, 16); g.fillStyle = 'rgba(0,0,0,0.16)'; g.fillRect(i * 32, j * 32 + 30, 32, 2); }
+        }
+        t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true;
+      });
+    }
+    const k = win ? 0.5 : 1; // satu tekstur dinding memuat 2×2 bukaan
+    mat.onBeforeCompile = (sh) => {
+      sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+      #ifdef USE_INSTANCING
+        float bLen = abs(normal.x) > 0.5 ? length(instanceMatrix[2].xyz) : length(instanceMatrix[0].xyz);
+        vUv = vec2(uv.x * max(1.0, floor(bLen / ${bw.toFixed(2)} + 0.5)), uv.y * max(1.0, floor(length(instanceMatrix[1].xyz) / ${bh.toFixed(2)} + 0.3))) * ${k.toFixed(2)};
+      #endif`);
+    };
+    mat.customProgramCacheKey = () => 'bays' + bw + bh + k;
+  },
+  _realCity(scene, o) {
+    const { kept, geo, side, roof, dark, night, dusk, shadows, quality, lin, HOUSE } = o, Q = this.D.real;
+    // ---- lantai dasar ruko di jalan utama: rolling door, etalase kaca, kanopi
+    const shops = kept.filter((b) => b[8] && b[5] >= 4 && b[3] * b[4] < 900);
+    if (shops.length) {
+      const c = Tex.canvas(256, 64), e = Tex.canvas(256, 64), g = c.getContext('2d'), ge = e.getContext('2d');
+      g.fillStyle = '#e6e2d8'; g.fillRect(0, 0, 256, 64); ge.fillStyle = '#000'; ge.fillRect(0, 0, 256, 64);
+      ['#8d979e', '#33424c', '#5f7f94', '#33424c'].forEach((col, i) => {
+        const x = i * 64 + 4; g.fillStyle = col; g.fillRect(x, 14, 56, 50);
+        if (i % 2 === 0) { g.fillStyle = 'rgba(0,0,0,0.18)'; for (let y = 16; y < 64; y += 4) g.fillRect(x, y, 56, 1); }
+        else { ge.fillStyle = '#ffe0a8'; ge.fillRect(x, 14, 56, 46); g.fillStyle = '#cfd4d6'; g.fillRect(x + 27, 14, 2, 50); g.fillStyle = '#c98a4a'; g.fillRect(x + 6, 42, 16, 14); g.fillStyle = '#7fa3b8'; g.fillRect(x + 34, 38, 14, 18); }
+        g.fillStyle = ['#b8322a', '#2f6fd0', '#1f8a5a', '#d8952a'][i]; g.fillRect(x - 4, 4, 64, 8);
+      });
+      const map = Tex.make(c, true), emi = Tex.make(e, true);
+      const sm = new THREE.MeshStandardMaterial({ map, emissiveMap: emi, emissive: 0xffffff, emissiveIntensity: night ? 0.8 : dusk ? 0.5 : 0.05, roughness: 0.7, color: new THREE.Color(dark, dark, dark) });
+      this._bays(sm, 14, 99);
+      const q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+      this._tiled(scene, geo, [sm, roof.clone()], shops.length, (k, m) => { const b = shops[k]; q.setFromAxisAngle(Y, b[6]); s.set(b[3] + 0.24, 3.5, b[4] + 0.24); p.set(b[0], b[1] - 0.2, b[2]); m.compose(p, q, s); }, { receive: shadows });
+    }
+    // ---- bangunan berdenah tak beraturan (kampus, mal, masjid, sekolah): dinding mengikuti denah asli
+    const cells = new Map();
+    Q.polys.forEach((q, n) => {
+      if (q.skip) return;
+      const key = Math.floor(q[3] / 3000) * 1000 + Math.floor(q[4] / 3000);
+      let C = cells.get(key); if (!C) cells.set(key, (C = { p: [], u: [], c: [], rp: [] }));
+      const y0 = q[0] - 3, y1 = q[0] + q[1], pts = [], col = HOUSE[n % 6];
+      for (let i = 3; i < q.length; i += 2) pts.push(new THREE.Vector2(q[i] / 10, q[i + 1] / 10));
+      const V = Math.max(1, Math.round((y1 - y0) / 3.4)) / 2;
+      pts.forEach((a, i) => {
+        const b = pts[(i + 1) % pts.length], L = Math.max(1, Math.round(a.distanceTo(b) / 3.6)) / 2;
+        C.p.push(a.x, y0, a.y, a.x, y1, a.y, b.x, y1, b.y, a.x, y0, a.y, b.x, y1, b.y, b.x, y0, b.y);
+        C.u.push(0, 0, 0, V, L, V, 0, 0, L, V, L, 0);
+        for (let k = 0; k < 6; k++) C.c.push(col.r, col.g, col.b);
+      });
+      THREE.ShapeUtils.triangulateShape(pts, []).forEach((f) => f.forEach((i) => C.rp.push(pts[i].x, y1, pts[i].y)));
+    });
+    const pm = new THREE.MeshStandardMaterial({ map: side.map, emissiveMap: side.emissiveMap, emissive: 0xffffff, emissiveIntensity: side.emissiveIntensity, roughness: 0.85, color: side.color, vertexColors: true, side: THREE.DoubleSide });
+    const rm = roof.clone(); rm.side = THREE.DoubleSide;
+    const put = (pos, mat, uv, col, cast) => {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      if (col) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      g.computeVertexNormals(); g.computeBoundingSphere();
+      const im = new THREE.Mesh(g, mat), S = g.boundingSphere; im.castShadow = !!cast; im.receiveShadow = shadows; im.matrixAutoUpdate = false; scene.add(im);
+      this.tiled.push({ im, cx: S.center.x, cz: S.center.z, r: S.radius, cast: !!cast });
+    };
+    cells.forEach((C) => { put(C.p, pm, C.u, C.c, shadows); put(C.rp, rm, null, null, false); });
+    // ---- sungai & rel kereta: pita mengikuti tanah (di bawah aspal saat menyeberang jalan)
+    const ribbon = (list, mat, lift) => list.forEach(([w, a]) => {
+      const pos = [], n = a.length / 2, at = (i) => {
+        const x = a[i * 2], z = a[i * 2 + 1], i0 = Math.max(0, i - 1) * 2, i1 = Math.min(n - 1, i + 1) * 2;
+        let tx = a[i1] - a[i0], tz = a[i1 + 1] - a[i0 + 1]; const L = Math.hypot(tx, tz) || 1; tx *= w / 2 / L; tz *= w / 2 / L;
+        const e = (px, pz) => [px, this.terrainH(px, pz) + (this.surface(px, pz).seg ? -0.6 : lift), pz];
+        return [e(x - tz, z + tx), e(x + tz, z - tx)];
+      };
+      for (let i = 0; i + 1 < n; i++) { const [p, q] = at(i), [r, s] = at(i + 1); pos.push(...p, ...r, ...q, ...q, ...r, ...s); }
+      put(pos, mat, null, null, false);
+    });
+    ribbon(Q.water, new THREE.MeshStandardMaterial({ color: lin(0x5c6a4c).multiplyScalar(dark), roughness: 0.15, metalness: 0.3, envMap: World.envMap, envMapIntensity: 0.6, side: THREE.DoubleSide }), 0.12);
+    ribbon(Q.rail, new THREE.MeshStandardMaterial({ color: lin(0x5a5048).multiplyScalar(dark), roughness: 1, side: THREE.DoubleSide }), 0.1);
+    // ---- papan nama tempat asli (nama dari OpenStreetMap)
+    if (window.GAME_CONFIG && GAME_CONFIG.REAL_SIGNS === false) return;
+    const SG = Q.signs.filter((s) => !this._cleared(s[0], s[2], 0)).slice(0, quality === 'low' ? 128 : 640), COL = [['#b8232a', '#fff'], ['#1f4fa8', '#fff'], ['#f4f1e6', '#1d2a3a'], ['#17794a', '#fff'], ['#f2c12e', '#2a1a10'], ['#20242b', '#ffd98a']];
+    for (let at = 0; at < SG.length; at += 128) {
+      const c = Tex.canvas(1024, 2048), g = c.getContext('2d'), pos = [], uv = [];
+      g.textAlign = 'center'; g.textBaseline = 'middle';
+      SG.slice(at, at + 128).forEach((s, i) => {
+        const x = (i % 2) * 512, y = Math.floor(i / 2) * 32, k = COL[(s[5].length * 7 + i) % 6];
+        g.fillStyle = k[0]; g.fillRect(x, y, 512, 32); g.fillStyle = k[1]; g.font = 'bold 25px Arial'; g.fillText(s[5], x + 256, y + 17, 490);
+        const w = Math.max(3, s[4]) / 2, h = w / 9 + 0.12, cx = Math.cos(s[3]) * w, cz = -Math.sin(s[3]) * w, ox = Math.sin(s[3]) * 0.12, oz = Math.cos(s[3]) * 0.12;
+        const P = [[s[0] - cx + ox, s[1] - h, s[2] - cz + oz], [s[0] + cx + ox, s[1] - h, s[2] + cz + oz], [s[0] + cx + ox, s[1] + h, s[2] + cz + oz], [s[0] - cx + ox, s[1] + h, s[2] - cz + oz]];
+        const u0 = x / 1024, u1 = (x + 512) / 1024, v1 = 1 - y / 2048, v0 = 1 - (y + 32) / 2048, T = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+        [0, 1, 2, 0, 2, 3].forEach((j) => { pos.push(...P[j]); uv.push(...T[j]); });
+      });
+      const t = Tex.make(c); t.anisotropy = quality === 'low' ? 1 : 4;
+      put(pos, new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: 0xffffff, emissiveIntensity: night ? 0.8 : dusk ? 0.35 : 0, color: new THREE.Color(dark, dark, dark), roughness: 0.6 }), uv, null, false);
+    }
   },
 
   // ------------------------------------------------------------------ petak kota (culling)
