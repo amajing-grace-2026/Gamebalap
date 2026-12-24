@@ -88,6 +88,9 @@ const UI = {
     sm.value = S.music; sf.value = S.sfx; sq.value = S.quality; st.value = S.trans; sc.value = S.cam; stf.checked = S.traffic; sfps.checked = S.fps;
     sm.oninput = () => { S.music = +sm.value; this.g.applySettings(); };
     sf.oninput = () => { S.sfx = +sf.value; this.g.applySettings(); };
+    const sv = this.$('set-view');
+    sv.value = String(S.view || 300);
+    sv.onchange = () => { S.view = +sv.value; this.g.saveSettings(); if (MalangWorld.active && MalangWorld.tiled) MalangWorld.setView(S.view); };
     sq.onchange = () => { S.quality = sq.value; this.g.saveSettings(); if (confirm('Muat ulang sekarang agar kualitas grafis berubah? (Progres sudah tersimpan)')) location.reload(); };
     st.onchange = () => { S.trans = st.value; this.g.applySettings(); };
     sc.onchange = () => { S.cam = +sc.value; this.g.applySettings(); };

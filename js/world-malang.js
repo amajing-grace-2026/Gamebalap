@@ -574,7 +574,7 @@ const MalangWorld = {
       g.setIndex(idx); g.computeVertexNormals();
       const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
       m.receiveShadow = shadows;
-      scene.add(m);
+      this._chunk(scene, m, 1); // tanah digambar terakhir: yang tertutup gedung/aspal tak dihitung
     }
 
     // ---- aspal (tekstur dengan marka tepi & tengah)
@@ -618,9 +618,7 @@ const MalangWorld = {
       g.setIndex(idx); g.computeVertexNormals();
       const m = new THREE.Mesh(g, mat);
       m.receiveShadow = shadows && !opts.noShadow;
-      m.matrixAutoUpdate = false; m.updateMatrix();
-      scene.add(m);
-      return m;
+      this._chunk(scene, m, 0);
     };
     mesh(rp, ri, asph, ru);
     mesh(sp, si, new THREE.MeshStandardMaterial({ color: lin(0xb4b2a8).multiplyScalar(dark), roughness: 0.9, side: THREE.DoubleSide }));
@@ -712,13 +710,18 @@ const MalangWorld = {
         const I = geo.index.array, walls = [], top = [];
         geo.groups.forEach((gr) => { for (let i = gr.start; i < gr.start + gr.count; i++) (gr.materialIndex === 2 ? top : walls).push(I[i]); });
         geo.setIndex(walls.concat(top)); geo.clearGroups();
-        geo.addGroup(0, walls.length, 0); geo.addGroup(walls.length, top.length, 1);
+        if (D.real) { // warna atap disimpan di titik → dinding + atap cukup 1 perintah gambar per petak
+          const n = geo.attributes.position.count, vc = new Float32Array(n * 3).fill(1), rc = lin(0x8f8a80);
+          top.forEach((i) => { vc[i * 3] = rc.r; vc[i * 3 + 1] = rc.g; vc[i * 3 + 2] = rc.b; });
+          geo.setAttribute('color', new THREE.BufferAttribute(vc, 3)); side.vertexColors = true;
+          geo.userData.walls = walls;
+        } else { geo.addGroup(0, walls.length, 0); geo.addGroup(walls.length, top.length, 1); }
       }
       const HOUSE = [0xe9e2d0, 0xd8c9a8, 0xc9d3d6, 0xf0d9c4, 0xbfc7b3, 0xe2d5e0].map(lin);
       const q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
       const kept = [], sk = D.real ? 3 : 1; // pondasi masuk ke tanah miring
       B.forEach((b, i) => { if (keep[i]) kept.push(b); });
-      this._tiled(scene, geo, [side, roof], kept.length, (k, m, c) => {
+      this._tiled(scene, geo, D.real ? side : [side, roof], kept.length, (k, m, c) => {
         const b = kept[k];
         q.setFromAxisAngle(Y, b[6]); s.set(b[3], b[5] + sk, b[4]); p.set(b[0], b[1] - sk, b[2]);
         m.compose(p, q, s); c.copy(HOUSE[b[7]] || HOUSE[0]);
@@ -743,10 +746,16 @@ const MalangWorld = {
       const mk = (list, trunkH, crownGeo, crownCol, crownY) => {
         if (!list.length) return;
         const sc = (k) => 0.8 + ((k * 37) % 10) / 20;
-        this._tiled(scene, new THREE.CylinderGeometry(0.18, 0.25, trunkH, 6).translate(0, trunkH / 2, 0), new THREE.MeshStandardMaterial({ color: lin(0x6b5138).multiplyScalar(dark), roughness: 1 }), list.length,
+        // batang + tajuk digabung (warna per titik) → 1 perintah gambar per petak
+        const g = new THREE.BufferGeometry(), P = [], C = [];
+        [[new THREE.CylinderGeometry(0.18, 0.25, trunkH, 6, 1, true).translate(0, trunkH / 2, 0), 0x6b5138], [crownGeo.clone().translate(0, crownY, 0), crownCol]].forEach(([part, hex]) => {
+          const q = part.index ? part.toNonIndexed() : part, c = lin(hex).multiplyScalar(dark);
+          P.push(...q.attributes.position.array);
+          for (let i = 0; i < q.attributes.position.count; i++) C.push(c.r, c.g, c.b);
+        });
+        g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
+        this._tiled(scene, g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }), list.length,
           (k, m) => { const t = list[k], s = sc(k); m.makeScale(s, s, s).setPosition(t[0], t[1], t[2]); }, { cast: shadows });
-        this._tiled(scene, crownGeo, new THREE.MeshStandardMaterial({ color: lin(crownCol).multiplyScalar(dark), roughness: 0.95, flatShading: true }), list.length,
-          (k, m) => { const t = list[k], s = sc(k); m.makeScale(s, s, s).setPosition(t[0], t[1] + crownY * s, t[2]); }, { cast: shadows });
       };
       mk(rest, 3, new THREE.IcosahedronGeometry(2.6, 0), 0x4f7a3a, 4.2);
       // palem raja (Jl. Ijen): batang tinggi ramping + mahkota pelepah yang melengkung
@@ -798,9 +807,10 @@ const MalangWorld = {
     this.mount = World._mountains(scene, T, 0, 0, 2500);
     World.mountFollow = this.mount;
     if (World.far < 2500) this.mount.scale.setScalar((World.far * 0.94) / 2500); // kualitas Rendah: masuk ke dalam camera.far
-    // petak kota di luar kabut disembunyikan (≥ 98,8% tertutup kabut pada jarak ini)
-    this.viewDist = Math.min(World.far || 6000, 2.1 / scene.fog.density);
-    this._tt = 0;
+    scene.fog = new THREE.Fog(T.fog, 100, 300);
+    this._collectMarks(scene);
+    this.setView(Game.settings.view);
+    if (quality === 'low') this._cheapMats();
     this._mapCanvas();
   },
 
@@ -825,6 +835,7 @@ const MalangWorld = {
       #ifdef USE_INSTANCING
         float bLen = abs(normal.x) > 0.5 ? length(instanceMatrix[2].xyz) : length(instanceMatrix[0].xyz);
         vUv = vec2(uv.x * max(1.0, floor(bLen / ${bw.toFixed(2)} + 0.5)), uv.y * max(1.0, floor(length(instanceMatrix[1].xyz) / ${bh.toFixed(2)} + 0.3))) * ${k.toFixed(2)};
+        if (abs(normal.y) > 0.5) vUv = vec2(0.01, 0.97); // atap: bagian tekstur yang polos
       #endif`);
     };
     mat.customProgramCacheKey = () => 'bays' + bw + bh + k;
@@ -846,13 +857,14 @@ const MalangWorld = {
       const sm = new THREE.MeshStandardMaterial({ map, emissiveMap: emi, emissive: 0xffffff, emissiveIntensity: night ? 0.8 : dusk ? 0.5 : 0.05, roughness: 0.7, color: new THREE.Color(dark, dark, dark) });
       this._bays(sm, 14, 99);
       const q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
-      this._tiled(scene, geo, [sm, roof.clone()], shops.length, (k, m) => { const b = shops[k]; q.setFromAxisAngle(Y, b[6]); s.set(b[3] + 0.24, 3.5, b[4] + 0.24); p.set(b[0], b[1] - 0.2, b[2]); m.compose(p, q, s); }, { receive: shadows });
+      const wg = geo.clone(); wg.setIndex(geo.userData.walls); // tanpa atap: tersembunyi di dalam gedung
+      this._tiled(scene, wg, sm, shops.length, (k, m) => { const b = shops[k]; q.setFromAxisAngle(Y, b[6]); s.set(b[3] + 0.24, 3.5, b[4] + 0.24); p.set(b[0], b[1] - 0.2, b[2]); m.compose(p, q, s); }, { receive: shadows, max: 600 });
     }
     // ---- bangunan berdenah tak beraturan (kampus, mal, masjid, sekolah): dinding mengikuti denah asli
     const cells = new Map();
     Q.polys.forEach((q, n) => {
       if (q.skip) return;
-      const key = Math.floor(q[3] / 3000) * 1000 + Math.floor(q[4] / 3000);
+      const key = Math.floor(q[3] / 2000) * 1000 + Math.floor(q[4] / 2000);
       let C = cells.get(key); if (!C) cells.set(key, (C = { p: [], u: [], c: [], rp: [] }));
       const y0 = q[0] - 3, y1 = q[0] + q[1], pts = [], col = HOUSE[n % 6];
       for (let i = 3; i < q.length; i += 2) pts.push(new THREE.Vector2(q[i] / 10, q[i + 1] / 10));
@@ -871,22 +883,25 @@ const MalangWorld = {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
       if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
       if (col) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-      g.computeVertexNormals(); g.computeBoundingSphere();
-      const im = new THREE.Mesh(g, mat), S = g.boundingSphere; im.castShadow = !!cast; im.receiveShadow = shadows; im.matrixAutoUpdate = false; scene.add(im);
-      this.tiled.push({ im, cx: S.center.x, cz: S.center.z, r: S.radius, cast: !!cast });
+      g.computeVertexNormals();
+      const im = new THREE.Mesh(g, mat); im.castShadow = !!cast; im.receiveShadow = shadows;
+      this._addTile(im, { cast });
     };
     cells.forEach((C) => { put(C.p, pm, C.u, C.c, shadows); put(C.rp, rm, null, null, false); });
     // ---- sungai & rel kereta: pita mengikuti tanah (di bawah aspal saat menyeberang jalan)
-    const ribbon = (list, mat, lift) => list.forEach(([w, a]) => {
-      const pos = [], n = a.length / 2, at = (i) => {
+    const ribbon = (list, mat, lift) => { const pos = []; list.forEach(([w, a]) => {
+      const n = a.length / 2, at = (i) => {
         const x = a[i * 2], z = a[i * 2 + 1], i0 = Math.max(0, i - 1) * 2, i1 = Math.min(n - 1, i + 1) * 2;
         let tx = a[i1] - a[i0], tz = a[i1 + 1] - a[i0 + 1]; const L = Math.hypot(tx, tz) || 1; tx *= w / 2 / L; tz *= w / 2 / L;
         const e = (px, pz) => [px, this.terrainH(px, pz) + (this.surface(px, pz).seg ? -0.6 : lift), pz];
         return [e(x - tz, z + tx), e(x + tz, z - tx)];
       };
       for (let i = 0; i + 1 < n; i++) { const [p, q] = at(i), [r, s] = at(i + 1); pos.push(...p, ...r, ...q, ...q, ...r, ...s); }
-      put(pos, mat, null, null, false);
     });
+      if (!pos.length) return;
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
+      const m = new THREE.Mesh(g, mat); m.receiveShadow = shadows; this._chunk(scene, m, 0);
+    };
     ribbon(Q.water, new THREE.MeshStandardMaterial({ color: lin(0x5c6a4c).multiplyScalar(dark), roughness: 0.15, metalness: 0.3, envMap: World.envMap, envMapIntensity: 0.6, side: THREE.DoubleSide }), 0.12);
     ribbon(Q.rail, new THREE.MeshStandardMaterial({ color: lin(0x5a5048).multiplyScalar(dark), roughness: 1, side: THREE.DoubleSide }), 0.1);
     // ---- papan nama tempat asli (nama dari OpenStreetMap)
@@ -913,8 +928,8 @@ const MalangWorld = {
   // jadi satu InstancedMesh se-kota selalu tergambar semua (atau hilang serempak). Di sini tiap
   // jenis objek dibagi per petak TILE m: tiap petak punya geometri "kembar" (atribut GPU dipakai
   // bersama, tidak disalin) dengan bounding sphere seluas isi petak → frustum culling bekerja,
-  // dan petak jauh / bayangan petak jauh dimatikan oleh _tileTick.
-  TILE: 300,
+  // dan petak jauh dilepas oleh _tileTick.
+  TILE: 200,
   _shareGeo(geo) {
     const g = new THREE.BufferGeometry();
     g.setIndex(geo.index);
@@ -955,23 +970,109 @@ const MalangWorld = {
       im.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), r);
       im.receiveShadow = !!opts.receive;
       im.castShadow = !!opts.cast;
-      im.matrixAutoUpdate = false;
-      scene.add(im);
-      this.tiled.push({ im, cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, r, cast: !!opts.cast });
+      this._addTile(im, { cast: opts.cast, max: opts.max, box: { min: { x: x0, z: z0 }, max: { x: x1, z: z1 } } });
     });
   },
-  // beberapa kali per detik: sembunyikan petak di luar jarak kabut, bayangan hanya ±250 m
+  // mesh besar sekota (tanah, aspal, trotoar, sungai) → dipotong per petak TILE m
+  _chunk(scene, mesh, order) {
+    const g = mesh.geometry, P = g.attributes.position.array, I = g.index ? g.index.array : null, n = I ? I.length : P.length / 3, S = this.TILE, cells = new Map();
+    for (let i = 0; i < n; i += 3) {
+      const a = I ? I[i] : i, key = (Math.floor(P[a * 3] / S) + 500) * 1000 + Math.floor(P[a * 3 + 2] / S) + 500;
+      let L = cells.get(key);
+      if (!L) cells.set(key, (L = []));
+      L.push(a, I ? I[i + 1] : i + 1, I ? I[i + 2] : i + 2);
+    }
+    cells.forEach((L) => {
+      // tiap petak menyimpan titiknya sendiri, jadi bisa dimuat & dibuang dari GPU tanpa menyentuh petak lain
+      const q = new THREE.BufferGeometry(), map = new Map(), old = [], ix = new Uint32Array(L.length);
+      L.forEach((v, i) => { let w = map.get(v); if (w === undefined) { map.set(v, (w = old.length)); old.push(v); } ix[i] = w; });
+      for (const k in g.attributes) {
+        const src = g.attributes[k], z = src.itemSize, A = new Float32Array(old.length * z);
+        old.forEach((v, i) => { for (let e = 0; e < z; e++) A[i * z + e] = src.array[v * z + e]; });
+        q.setAttribute(k, new THREE.BufferAttribute(A, z));
+      }
+      q.setIndex(new THREE.BufferAttribute(old.length < 65536 ? new Uint16Array(ix) : ix, 1));
+      const m = new THREE.Mesh(q, mesh.material);
+      m.receiveShadow = mesh.receiveShadow; m.renderOrder = order;
+      this._addTile(m, { ground: true });
+    });
+  },
+  // daftarkan mesh sebagai petak: belum masuk scene, _tileTick yang memuat & melepasnya
+  _addTile(im, o = {}) {
+    const g = im.geometry;
+    if (!g.boundingBox) g.computeBoundingBox();
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    const B = o.box || g.boundingBox;
+    im.matrixAutoUpdate = false;
+    this.tiled.push({ im, cx: (B.min.x + B.max.x) / 2, cz: (B.min.z + B.max.z) / 2, hx: (B.max.x - B.min.x) / 2, hz: (B.max.z - B.min.z) / 2, cast: !!o.cast, max: o.max, ground: !!o.ground, on: false, gpu: false, seen: 0 });
+  },
+  // buang data petak dari memori GPU; data mentahnya tetap di RAM sehingga bisa diunggah lagi seketika
+  _freeGpu(t) {
+    const g = t.im.geometry;
+    if (t.im.isInstancedMesh) { // bentuk dasarnya dipakai bersama petak lain → jangan ikut dibuang
+      const a = g.attributes, i = g.index;
+      g.attributes = {}; g.index = null; g.dispose(); g.attributes = a; g.index = i;
+      t.im.dispose();
+    } else g.dispose();
+    t.gpu = false;
+  },
+  // kualitas Rendah: bahan tanpa pantulan lingkungan memakai pencahayaan Phong (lebih ringan, rupa nyaris sama)
+  _cheapMats() {
+    const done = new Map(), conv = (m) => {
+      if (!m.isMeshStandardMaterial || m.isMeshPhysicalMaterial || m.envMap || m.metalness > 0.05 || m.normalMap || m.roughnessMap) return m;
+      let p = done.get(m);
+      if (p) return p;
+      p = new THREE.MeshPhongMaterial({ color: m.color, map: m.map, emissive: m.emissive, emissiveMap: m.emissiveMap, emissiveIntensity: m.emissiveIntensity, vertexColors: m.vertexColors, side: m.side, flatShading: m.flatShading, specular: 0x000000, shininess: 1, transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest, polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits });
+      if (Object.prototype.hasOwnProperty.call(m, 'onBeforeCompile')) { p.onBeforeCompile = m.onBeforeCompile; p.customProgramCacheKey = m.customProgramCacheKey; }
+      done.set(m, p);
+      return p;
+    };
+    this.tiled.forEach((t) => { t.im.material = Array.isArray(t.im.material) ? t.im.material.map(conv) : conv(t.im.material); });
+    if (World.buildingMats) World.buildingMats = World.buildingMats.map((m) => done.get(m) || m);
+  },
+  // Pemuatan kota mengikuti kamera (5×/detik):
+  //  - petak dalam jarak muat masuk scene, yang sudah lewat dilepas (scene & GPU);
+  //  - three.js hanya mengunggah & menggambar petak di arah kamera; petak yang 8 detik tak terlihat dibuang dari GPU.
   _tileTick(dt, cam) {
     if (!this.tiled || !this.tiled.length || !cam) return;
-    this._tt -= dt;
-    if (this._tt > 0) return;
-    this._tt = 0.25;
-    const x = cam.position.x, z = cam.position.z, V = this.viewDist;
+    const x = cam.position.x, z = cam.position.z, L = this._last || (this._last = { x: 1e9, z: 1e9, t: 0 });
+    this._tt -= dt; L.t += dt;
+    if (this._tt > 0 && Math.hypot(x - L.x, z - L.z) < 40) return; // teleport → langsung
+    this._tt = 0.2; L.x = x; L.z = z;
+    const V = this.viewDist, now = L.t, scene = World.scene;
+    const fr = this._fr || (this._fr = new THREE.Frustum()), pm = this._pm || (this._pm = new THREE.Matrix4());
+    cam.updateMatrixWorld();
+    fr.setFromProjectionMatrix(pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     for (let i = 0; i < this.tiled.length; i++) {
-      const t = this.tiled[i], d = Math.hypot(t.cx - x, t.cz - z) - t.r;
-      t.im.visible = d < V;
-      if (t.cast) t.im.castShadow = d < 250;
+      const t = this.tiled[i], d = Math.hypot(Math.max(0, Math.abs(t.cx - x) - t.hx), Math.max(0, Math.abs(t.cz - z) - t.hz)), R = t.max ? Math.min(t.max, V) : V;
+      if (t.on ? d > R + 40 : d > R + 15) {
+        if (t.on) { scene.remove(t.im); t.on = false; this._freeGpu(t); }
+        continue;
+      }
+      if (!t.on) { scene.add(t.im); t.im.updateMatrixWorld(true); t.on = true; t.seen = now; }
+      if (fr.intersectsSphere(t.im.geometry.boundingSphere)) { t.seen = now; t.gpu = true; } else if (t.gpu && now - t.seen > 8) this._freeGpu(t);
+      // gedung dekat digambar lebih dulu supaya yang tertutup di belakangnya tak perlu diwarnai
+      if (!t.ground && !t.im.material.transparent) t.im.renderOrder = d < 60 ? -4 : d < 150 ? -3 : d < 300 ? -2 : -1;
+      if (t.cast) t.im.castShadow = d < 100;
     }
+    this.marks.forEach((m) => { m.g.visible = Math.hypot(Math.max(0, Math.abs(m.cx - x) - m.hx), Math.max(0, Math.abs(m.cz - z) - m.hz)) < V + 20; });
+  },
+  // jarak muat (m): kabut mulai di separuh jarak dan menutup penuh di batasnya, jadi tepi muatan tak terlihat
+  setView(m) {
+    const R = Math.min(+m || 300, (World.far || 6000) * 0.94);
+    this.viewDist = R; this._tt = 0;
+    World.scene.fog.near = R * 0.45; World.scene.fog.far = R;
+  },
+  // landmark (grup) ikut dilepas dari gambar bila di luar jarak muat
+  _collectMarks(scene) {
+    const B = new THREE.Box3();
+    this.marks = [];
+    scene.children.forEach((g) => {
+      if (!g.isGroup || g === this.mount || g === World.barrierGroup) return;
+      g.updateMatrixWorld(true); B.setFromObject(g);
+      if (B.isEmpty() || B.max.x - B.min.x > 500 || B.max.z - B.min.z > 500) return;
+      this.marks.push({ g, cx: (B.min.x + B.max.x) / 2, cz: (B.min.z + B.max.z) / 2, hx: (B.max.x - B.min.x) / 2, hz: (B.max.z - B.min.z) / 2 });
+    });
   },
 
   _streetLights(scene, T, night, dusk) {
@@ -994,7 +1095,7 @@ const MalangWorld = {
     const q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
     const base = (s) => [s.p[0] + s.nx * (s.hw + 0.9), s.p[1] - 0.3, s.p[2] + s.nz * (s.hw + 0.9)];
     this._tiled(scene, new THREE.CylinderGeometry(0.09, 0.13, 8, 6).translate(0, 4, 0), World.metalMat || new THREE.MeshStandardMaterial({ color: 0x55565c, roughness: 0.6, metalness: 0.5 }), n,
-      (i, m) => { const [x, y, z] = base(spots[i]); m.makeTranslation(x, y, z); }, { cast: this.shadows });
+      (i, m) => { const [x, y, z] = base(spots[i]); m.makeTranslation(x, y, z); }, { cast: this.shadows, max: 450 });
     this._tiled(scene, new THREE.BoxGeometry(0.35, 0.16, 1.6), new THREE.MeshBasicMaterial({ color: night || dusk ? 0xfff0c8 : 0xcfd3d8 }), n, (i, m) => {
       const s = spots[i], [x, y, z] = base(s);
       q.setFromAxisAngle(Y, Math.atan2(s.nx, s.nz));

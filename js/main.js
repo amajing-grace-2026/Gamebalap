@@ -572,16 +572,40 @@ const Game = {
     try { window.close(); } catch (e) { /* browser biasanya menolak menutup tab yang tidak dibuka skrip */ }
   },
 
+  // resolusi otomatis: perangkat yang berat turun bertahap (100% → 85% → 70%), naik lagi bila sudah longgar.
+  // Bila menurunkan resolusi tidak menolong, dikembalikan seperti semula.
+  _adaptRes(raw) {
+    const A = this._ad || (this._ad = { lv: 0, t: 0, n: 0, skip: 3, before: 0, good: 0, up: true, lock: false }), LV = [1, 0.85, 0.7];
+    if ((this.state !== 'roam' && this.state !== 'race') || this.paused || raw > 0.5) { A.t = A.n = 0; A.skip = Math.max(A.skip, 1); return; }
+    A.t += raw; A.n++;
+    if (A.t < 1.5) return;
+    const fps = A.n / A.t; A.t = A.n = 0;
+    if (A.skip > 0) { A.skip--; return; }
+    const set = (lv) => {
+      A.lv = lv; A.good = 0; A.skip = 1;
+      if (!A.base) A.base = this.renderer.getPixelRatio();
+      this.renderer.setPixelRatio(A.base * LV[lv]);
+      if (Post.enabled) Post.comp.setPixelRatio(A.base * LV[lv]);
+    };
+    if (A.before) { // hasil penurunan terakhir
+      const helped = fps > A.before * 1.06; A.before = 0;
+      if (!helped) { A.lock = true; set(A.lv - 1); return; }
+    }
+    if (fps < 40 && A.lv < 2 && !A.lock) { A.before = fps; if (A.raised) A.up = false; set(A.lv + 1); } else if (fps > 56 && A.lv > 0 && A.up) { if (++A.good >= 6) { A.raised = true; set(A.lv - 1); } } else A.good = 0;
+  },
+
   loop(t) {
     if (this.stopped) return;
     requestAnimationFrame((tt) => this.loop(tt));
     let dt = (t - this.last) / 1000;
     this.last = t;
     if (!(dt > 0)) dt = 0.016;
+    const raw = dt;
     dt = Math.min(dt, 0.05);
     this._fpsAcc = (this._fpsAcc || 0) + dt; this._fpsN = (this._fpsN || 0) + 1;
     if (this._fpsAcc > 0.5) { this.fps = Math.round(this._fpsN / this._fpsAcc); this._fpsAcc = 0; this._fpsN = 0; }
     this.time = (this.time || 0) + dt;
+    this._adaptRes(raw);
     Input.pollPad(this);
 
     if ((this.state === 'roam' || this.state === 'race') && this.player) {
