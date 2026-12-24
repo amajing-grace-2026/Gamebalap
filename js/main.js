@@ -96,8 +96,9 @@ const Game = {
     CarFactory.loadCustomModels(); // model .glb buatan sendiri (jika ada di config)
     // peta Kota Malang (data OpenStreetMap) bila dipilih di Pengaturan
     this.malang = typeof MalangWorld !== 'undefined' && MalangWorld.wanted && MalangWorld.install();
+    if (this.malang && !/"time"/.test(localStorage.getItem('nr_settings') || '')) this.settings.time = 'day'; // Malang paling mirip aslinya di siang hari
     UI.loading(0.15, this.malang ? 'Membangun Kota Malang…' : 'Membangun kota Neopolis…');
-    setTimeout(() => {
+    (this.malang ? (f) => Nyata.preload(() => setTimeout(f, 30)) : (f) => setTimeout(f, 30))(() => {
       World.build(this.scene, r, q, this.settings.time);
       r.toneMappingExposure = World.T.exposure;
       // Rendah: jarak pandang ±900 m (kabut, langit & pegunungan sudah disesuaikan World)
@@ -139,7 +140,7 @@ const Game = {
         this.last = performance.now();
         requestAnimationFrame((t) => this.loop(t));
       }, 30);
-    }, 30);
+    });
   },
 
   resize() {

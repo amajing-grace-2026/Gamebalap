@@ -16,9 +16,11 @@ const MalangWorld = {
     this.D = D;
     this.active = true;
     this._useReal();
+    Nyata.Cyber.prep(this); // kawasan rinci depan Cyber Mall
     this._prepTerrain();
     this._prepRoads();
     this._customIjen();
+    if (Nyata.Cyber.on) { this.clears = (this.clears || []).concat(Nyata.Cyber.clears); this.extraBoxes = (this.extraBoxes || []).concat(Nyata.Cyber.boxes()); }
     this._prepAlun();
     this._prepColliders();
     this._prepGarage();
@@ -227,7 +229,7 @@ const MalangWorld = {
         put({ x: (ax + bx) / 2, z: (az + bz) / 2, hw: Math.hypot(bx - ax, bz - az) / 2, hd: 0.3, c: Math.cos(a), s: Math.sin(a) });
       }
     });
-    D.landmarks.forEach((l) => put({ x: l.x, z: l.z, hw: l.w / 2, hd: l.d / 2, c: Math.cos(l.rot), s: Math.sin(l.rot) }));
+    D.landmarks.forEach((l) => l.noBox || put({ x: l.x, z: l.z, hw: l.w / 2, hd: l.d / 2, c: Math.cos(l.rot), s: Math.sin(l.rot) }));
     (this.extraBoxes || []).forEach((o) => put(o));
     // pulau bundaran: oktagon dari dua kotak
     [this.balapan, this.tugu].forEach((t) => {
@@ -559,7 +561,7 @@ const MalangWorld = {
       const TT = this.T, g = new THREE.BufferGeometry(), pos = new Float32Array(TT.nx * TT.nz * 3), col = new Float32Array(TT.nx * TT.nz * 3), idx = [];
       const c1 = lin(0x3f6a2c), c2 = lin(0x5d7a36), c3 = lin(0x7d6d4c), c = new THREE.Color();
       // permukiman (tanah/semen), taman, sawah, hutan, air — dari tata guna lahan OSM
-      const GROUND = [[0x8e8a82, 0x7f7c74], [0x4c7a30, 0x5f8a3a], [0x7c9a3c, 0x93a548], [0x31592a, 0x41692f], [0x4a665c, 0x54706a]].map((q) => q.map(lin));
+      const GROUND = [[0x9a8f7e, 0x857b6c], [0x5c6b42, 0x6a774c], [0x7f9446, 0x909c50], [0x3f5c30, 0x4a6634], [0x4a665c, 0x54706a]].map((q) => q.map(lin));
       for (let j = 0; j < TT.nz; j++) for (let i = 0; i < TT.nx; i++) {
         const k = j * TT.nx + i, h = TT.h[k];
         pos[k * 3] = TT.x0 + i * TT.step; pos[k * 3 + 1] = h; pos[k * 3 + 2] = TT.z0 + j * TT.step;
@@ -572,24 +574,14 @@ const MalangWorld = {
       for (let j = 0; j < TT.nz - 1; j++) for (let i = 0; i < TT.nx - 1; i++) { const a = j * TT.nx + i, b = a + 1, cc = a + TT.nx, d = cc + 1; idx.push(a, cc, b, b, cc, d); }
       g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
       g.setIndex(idx); g.computeVertexNormals();
-      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1 }));
+      const m = new THREE.Mesh(g, Nyata.ground());
       m.receiveShadow = shadows;
       this._chunk(scene, m, 1); // tanah digambar terakhir: yang tertutup gedung/aspal tak dihitung
     }
 
     // ---- aspal (tekstur dengan marka tepi & tengah)
-    const roadTex = (() => {
-      const c = Tex.canvas(128, 512), g = c.getContext('2d');
-      g.fillStyle = '#3b3d42'; g.fillRect(0, 0, 128, 512);
-      for (let k = 0; k < 2500; k++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '0,0,0'},0.05)`; g.fillRect(Math.random() * 128, Math.random() * 512, 2, 2); }
-      g.fillStyle = '#e8e8e0'; g.fillRect(5, 0, 4, 512); g.fillRect(119, 0, 4, 512);
-      g.fillStyle = '#f2f2ea'; g.fillRect(62, 0, 4, 230);
-      const t = Tex.make(c, true); t.anisotropy = quality === 'low' ? 1 : 8; return t;
-    })();
-    const asph = new THREE.MeshStandardMaterial({
-      map: roadTex, color: night ? 0x9a9aa6 : 0xffffff, roughness: T.wet ? 0.55 : 0.88, metalness: T.wet ? 0.1 : 0.02,
-      envMap: World.envMap, envMapIntensity: T.wet ? 0.55 : 0.2, side: THREE.DoubleSide,
-    });
+    const wet = (m) => { if (T.wet) { m.roughness = 0.55; m.metalness = 0.1; m.envMap = World.envMap; m.envMapIntensity = 0.55; } return m; };
+    const tint = new THREE.Color(night ? 0x9a9aa6 : 0xffffff), asph = wet(Nyata.asphalt(true, tint)), asph0 = wet(Nyata.asphalt(false, tint));
     World.asphaltMat = asph;
     const rp = [], ru = [], ri = [], sp = [], si = [];
     D.roads.forEach((r) => {
@@ -621,7 +613,7 @@ const MalangWorld = {
       this._chunk(scene, m, 0);
     };
     mesh(rp, ri, asph, ru);
-    mesh(sp, si, new THREE.MeshStandardMaterial({ color: lin(0xb4b2a8).multiplyScalar(dark), roughness: 0.9, side: THREE.DoubleSide }));
+    mesh(sp, si, Nyata.asphalt(false, new THREE.Color(0.86 * dark, 0.82 * dark, 0.76 * dark)));
     // ---- trotoar di kiri-kanan jalan utama (terputus di persimpangan)
     {
       const SW = this.SW, wp = [], wu = [], wi = [];
@@ -629,7 +621,7 @@ const MalangWorld = {
         if (!this._hasWalk(r)) return;
         const ch = r.chain, n = ch.length, hw = r.w / 2;
         [1, -1].forEach((sd) => {
-          let prevOk = false, v = 0;
+          let prevOk = false, v = 0, prevMed = false;
           for (let k = 0; k < n; k++) {
             const p = P[ch[k]], a = P[ch[Math.max(0, k - 1)]], b = P[ch[Math.min(n - 1, k + 1)]];
             let tx = b[0] - a[0], tz = b[2] - a[2]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
@@ -637,9 +629,16 @@ const MalangWorld = {
             if (k > 0) v += Math.hypot(p[0] - P[ch[k - 1]][0], p[2] - P[ch[k - 1]][2]);
             const ok = !this._otherRoad(p[0] + nx * (hw + 0.5), p[2] + nz * (hw + 0.5), r) && !this._otherRoad(p[0] + nx * (hw + SW), p[2] + nz * (hw + SW), r) && !this._otherRoad(p[0] + nx * (hw + SW / 2), p[2] + nz * (hw + SW / 2), r);
             const y = p[1] + 0.05, base = wp.length / 3;
+            // jalur kembar: sela di antara dua arah = median tanah berpohon, bukan trotoar
+            let gap = 0; for (let g = SW + 0.4; g < 9 && !gap; g += 0.6) if (this._otherRoad(p[0] + nx * (hw + g), p[2] + nz * (hw + g), r)) gap = g;
+            // kedua jalur bisa beda tinggi: tepi median bertemu di tengah
+            const yo = gap ? this.surface(p[0] + nx * (hw + gap), p[2] + nz * (hw + gap)).y : 0, ye = gap ? (y + yo) / 2 + 0.16 : y + 0.16;
+            const med = !!gap, wd = med ? Math.max(SW, gap / 2 + 0.35) : SW, u0 = med ? 10 : 0;
             wp.push(p[0] + nx * hw, y - 0.05, p[2] + nz * hw, p[0] + nx * hw, y + 0.16, p[2] + nz * hw,
-              p[0] + nx * (hw + SW), y + 0.16, p[2] + nz * (hw + SW), p[0] + nx * (hw + SW), y - 0.8, p[2] + nz * (hw + SW));
-            wu.push(0, v / 2, 0.1, v / 2, 1, v / 2, 1.1, v / 2);
+              p[0] + nx * (hw + wd), ye, p[2] + nz * (hw + wd), p[0] + nx * (hw + wd), ye - 0.96, p[2] + nz * (hw + wd));
+            wu.push(u0, v / 2, u0 + 0.1, v / 2, u0 + 1, v / 2, u0 + 1.1, v / 2);
+            if (ok && prevOk && med !== prevMed) for (let f = 0; f < 4; f++) wu[(base - 4 + f) * 2] = u0 + [0, 0.1, 1, 1.1][f];
+            prevMed = med;
             if (ok && prevOk) {
               const q = base - 4;
               for (let f = 0; f < 3; f++) wi.push(q + f, base + f, q + f + 1, q + f + 1, base + f, base + f + 1);
@@ -648,16 +647,7 @@ const MalangWorld = {
           }
         });
       });
-      const walkTex = (() => {
-        const c = Tex.canvas(128, 128), g = c.getContext('2d');
-        g.fillStyle = '#c2beb4'; g.fillRect(0, 0, 128, 128);
-        g.strokeStyle = 'rgba(70,70,70,0.35)'; g.lineWidth = 2;
-        for (let i = 0; i <= 128; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); }
-        g.fillStyle = '#8f8b82'; g.fillRect(0, 0, 10, 128);
-        for (let k = 0; k < 400; k++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.06})`; g.fillRect(Math.random() * 128, Math.random() * 128, 3, 3); }
-        return Tex.make(c, true);
-      })();
-      mesh(wp, wi, new THREE.MeshStandardMaterial({ map: walkTex, color: new THREE.Color(dark, dark, dark), roughness: 0.9, side: THREE.DoubleSide }), wu);
+      mesh(wp, wi, Nyata.walk(dark), wu);
     }
     // tambalan aspal di persimpangan
     {
@@ -665,7 +655,7 @@ const MalangWorld = {
       D.roads.forEach((r) => r.chain.forEach((i) => { cnt.set(i, (cnt.get(i) || 0) + 1); wOf.set(i, Math.max(wOf.get(i) || 0, r.w)); }));
       const jn = [...cnt.entries()].filter(([, c]) => c >= 2).map(([i]) => i);
       this._tiled(scene, new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2),
-        new THREE.MeshStandardMaterial({ color: lin(0x3b3d42).multiplyScalar(night ? 0.75 : 1), roughness: 0.88, envMap: World.envMap, envMapIntensity: T.wet ? 0.5 : 0.15 }), jn.length,
+        asph0, jn.length,
         (k, m) => { const p = P[jn[k]], r = wOf.get(jn[k]) / 2 + 0.6; m.makeScale(r, 1, r).setPosition(p[0], p[1] + 0.085, p[2]); },
         { receive: shadows });
     }
@@ -682,8 +672,8 @@ const MalangWorld = {
           if (k < n - 1) { const q = base + k * 2; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3); }
         }
       });
-      const t = roadTex.clone(); t.needsUpdate = true;
-      mesh(pos, idx, new THREE.MeshStandardMaterial({ color: night ? 0x6a6a72 : 0x8a8a8a, map: t, roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 }), uv);
+      const km = Nyata.asphalt(false, tint.clone().multiplyScalar(1.12)); km.polygonOffset = true; km.polygonOffsetFactor = -1; // jalan kampung: tanpa marka
+      mesh(pos, idx, km, uv);
     }
 
     // ---- rumah & gedung (instanced, jendela menyala di malam/senja)
@@ -703,7 +693,7 @@ const MalangWorld = {
       })();
       const side = new THREE.MeshStandardMaterial({ map: win.map, emissiveMap: win.emi, emissive: 0xffffff, emissiveIntensity: night ? 0.6 : dusk ? 0.35 : 0, roughness: 0.85, color: new THREE.Color(dark, dark, dark) });
       const roof = new THREE.MeshStandardMaterial({ color: lin(D.real ? 0x8f8a80 : 0x9a5a3c).multiplyScalar(dark), roughness: 0.9 });
-      if (D.real) this._bays(side, 3.6, 3.4, win);
+      if (D.real) { this._bays(side, 3.6, 3.4); const f = Nyata.facade(); [f.map, f.emi].forEach((t) => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = quality === 'low' ? 1 : 8; }); side.map = f.map; side.emissiveMap = f.emi; }
       // kotak dengan 2 grup saja (dinding, atap datar) → 2 draw call per petak, bukan 6
       const geo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
       {
@@ -717,7 +707,7 @@ const MalangWorld = {
           geo.userData.walls = walls;
         } else { geo.addGroup(0, walls.length, 0); geo.addGroup(walls.length, top.length, 1); }
       }
-      const HOUSE = [0xe9e2d0, 0xd8c9a8, 0xc9d3d6, 0xf0d9c4, 0xbfc7b3, 0xe2d5e0].map(lin);
+      const HOUSE = [0xd9d3c4, 0xc4b594, 0xb4bcbd, 0xd6bfa6, 0xa9b09b, 0xc9bdb8].map(lin);
       const q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
       const kept = [], sk = D.real ? 3 : 1; // pondasi masuk ke tanah miring
       B.forEach((b, i) => { if (keep[i]) kept.push(b); });
@@ -729,8 +719,8 @@ const MalangWorld = {
       // atap genteng limasan untuk rumah (≤ 10 m); gedung tinggi tetap beratap datar
       const houses = kept.filter((b) => (D.real ? b[5] <= 8 && b[3] * b[4] < 420 && (!b[8] || b[5] < 5) : b[5] <= 10));
       const rg = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4).translate(0, 0.5, 0);
-      const TILE = [0xa4512f, 0x8e3f27, 0xb5653a, 0x7a4a3a, 0x9b5a3e, 0x5c5f66].map(lin);
-      this._tiled(scene, rg, new THREE.MeshStandardMaterial({ roughness: 0.85, flatShading: true, color: new THREE.Color(dark, dark, dark) }), houses.length, (k, m, c) => {
+      const TILE = [0xffe4d4, 0xe0c0b0, 0xffd8c0, 0xb8a49a, 0xf0c8b4, 0x9c9ea2].map(lin), gt = Nyata.tex('genteng').clone(); gt.repeat.set(20, 3); gt.needsUpdate = true;
+      this._tiled(scene, rg, new THREE.MeshStandardMaterial({ map: gt, roughness: 0.9, flatShading: true, color: new THREE.Color(dark, dark, dark) }), houses.length, (k, m, c) => {
         const b = houses[k];
         const rh = U.clamp(Math.min(b[3], b[4]) * 0.32, 1.4, 3.6);
         q.setFromAxisAngle(Y, b[6]); s.set(b[3] * 1.12, rh, b[4] * 1.12); p.set(b[0], b[1] + b[5], b[2]);
@@ -743,21 +733,7 @@ const MalangWorld = {
     // ---- pohon
     {
       const Tr = D.trees.filter((t) => !this._cleared(t[0], t[2], 0)), palms = Tr.filter((t) => t[3]), rest = Tr.filter((t) => !t[3]);
-      const mk = (list, trunkH, crownGeo, crownCol, crownY) => {
-        if (!list.length) return;
-        const sc = (k) => 0.8 + ((k * 37) % 10) / 20;
-        // batang + tajuk digabung (warna per titik) → 1 perintah gambar per petak
-        const g = new THREE.BufferGeometry(), P = [], C = [];
-        [[new THREE.CylinderGeometry(0.18, 0.25, trunkH, 6, 1, true).translate(0, trunkH / 2, 0), 0x6b5138], [crownGeo.clone().translate(0, crownY, 0), crownCol]].forEach(([part, hex]) => {
-          const q = part.index ? part.toNonIndexed() : part, c = lin(hex).multiplyScalar(dark);
-          P.push(...q.attributes.position.array);
-          for (let i = 0; i < q.attributes.position.count; i++) C.push(c.r, c.g, c.b);
-        });
-        g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
-        this._tiled(scene, g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, flatShading: true }), list.length,
-          (k, m) => { const t = list[k], s = sc(k); m.makeScale(s, s, s).setPosition(t[0], t[1], t[2]); }, { cast: shadows });
-      };
-      mk(rest, 3, new THREE.IcosahedronGeometry(2.6, 0), 0x4f7a3a, 4.2);
+      Nyata.trees(this, scene, rest, dark, shadows);
       // palem raja (Jl. Ijen): batang tinggi ramping + mahkota pelepah yang melengkung
       if (palms.length) {
         const TH = 11;
@@ -782,6 +758,8 @@ const MalangWorld = {
 
     // ---- lampu jalan di jalan utama (+ genangan cahaya saat senja/malam)
     this._streetLights(scene, T, night, dusk);
+    Nyata.wires(this, scene, dark, shadows);
+    Nyata.Cyber.build(this, scene, dark, shadows, night);
 
     // ---- landmark (sementara kotak + papan nama; detail menyusul dari foto)
     this._landmarks(scene, T, night, dark, shadows);
@@ -829,7 +807,7 @@ const MalangWorld = {
         t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true;
       });
     }
-    const k = win ? 0.5 : 1; // satu tekstur dinding memuat 2×2 bukaan
+    const k = win || bw < 5 ? 0.5 : 1; // satu tekstur dinding memuat 2×2 bukaan
     mat.onBeforeCompile = (sh) => {
       sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
       #ifdef USE_INSTANCING
@@ -845,15 +823,7 @@ const MalangWorld = {
     // ---- lantai dasar ruko di jalan utama: rolling door, etalase kaca, kanopi
     const shops = kept.filter((b) => b[8] && b[5] >= 4 && b[3] * b[4] < 900);
     if (shops.length) {
-      const c = Tex.canvas(256, 64), e = Tex.canvas(256, 64), g = c.getContext('2d'), ge = e.getContext('2d');
-      g.fillStyle = '#e6e2d8'; g.fillRect(0, 0, 256, 64); ge.fillStyle = '#000'; ge.fillRect(0, 0, 256, 64);
-      ['#8d979e', '#33424c', '#5f7f94', '#33424c'].forEach((col, i) => {
-        const x = i * 64 + 4; g.fillStyle = col; g.fillRect(x, 14, 56, 50);
-        if (i % 2 === 0) { g.fillStyle = 'rgba(0,0,0,0.18)'; for (let y = 16; y < 64; y += 4) g.fillRect(x, y, 56, 1); }
-        else { ge.fillStyle = '#ffe0a8'; ge.fillRect(x, 14, 56, 46); g.fillStyle = '#cfd4d6'; g.fillRect(x + 27, 14, 2, 50); g.fillStyle = '#c98a4a'; g.fillRect(x + 6, 42, 16, 14); g.fillStyle = '#7fa3b8'; g.fillRect(x + 34, 38, 14, 18); }
-        g.fillStyle = ['#b8322a', '#2f6fd0', '#1f8a5a', '#d8952a'][i]; g.fillRect(x - 4, 4, 64, 8);
-      });
-      const map = Tex.make(c, true), emi = Tex.make(e, true);
+      const { map, emi } = Nyata.shopfront();
       const sm = new THREE.MeshStandardMaterial({ map, emissiveMap: emi, emissive: 0xffffff, emissiveIntensity: night ? 0.8 : dusk ? 0.5 : 0.05, roughness: 0.7, color: new THREE.Color(dark, dark, dark) });
       this._bays(sm, 14, 99);
       const q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
@@ -970,6 +940,7 @@ const MalangWorld = {
       im.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), r);
       im.receiveShadow = !!opts.receive;
       im.castShadow = !!opts.cast;
+      if (opts.depth) im.customDepthMaterial = opts.depth;
       this._addTile(im, { cast: opts.cast, max: opts.max, box: { min: { x: x0, z: z0 }, max: { x: x1, z: z1 } } });
     });
   },
@@ -1684,7 +1655,8 @@ const MalangTraffic = {
     let tx = (b[0] - a[0]) / l * c.dir, tz = (b[2] - a[2]) / l * c.dir;
     const x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t;
     // lajur kiri: kiri dari arah (tx,tz) = (tz, -tx)
-    return { x: x + tz * ln.off, z: z - tx * ln.off, tx, tz };
+    const off = Math.min(ln.off + (c.lat || 0), ln.r.w / 2 - 0.7); // motor menepi ke kiri
+    return { x: x + tz * off, z: z - tx * off, tx, tz };
   },
   _next(c) {
     const ln = c.ln, end = c.dir > 0 ? ln.b : ln.a;
@@ -1722,9 +1694,10 @@ const MalangTraffic = {
       const model = U.pick(models);
       const color = U.pick(Traffic.COLORS);
       const entry = { model, up: {}, style: Object.assign(DATA.defaultStyle(color), { finish: 'gloss', rim: '#777777', tint: 2 }) };
-      const mesh = CarFactory.build(entry, { lite: true });
+      const nk = model === 'bus' ? null : Nyata.carMesh(); // mobil harian; bus tetap model game
+      const mesh = nk ? nk.mesh : CarFactory.build(entry, { lite: true });
       mesh.rotation.order = 'YXZ';
-      const sh = DATA.carById(model).shape;
+      const sh = nk || DATA.carById(model).shape;
       const c = {
         mesh, ud: mesh.userData, x: 0, z: 0, h: 0, vx: 0, vz: 0, y: null,
         speed: 0, cruise: model === 'bus' ? 11 : U.rand(12, 17), stun: 0, honk: 0,
@@ -1734,6 +1707,13 @@ const MalangTraffic = {
       if (!this._place(c, 60, 320)) { CarFactory.dispose(mesh); continue; }
       scene.add(mesh);
       this.cars.push(c);
+    }
+    // sepeda motor: kendaraan terbanyak di Malang, berjalan agak ke kiri lajur
+    for (let n = 0, m = Math.round(count * (World.quality === 'low' ? 0.8 : 1.4)); n < m; n++) {
+      const mesh = Nyata.motorMesh(); mesh.rotation.order = 'YXZ';
+      const c = { mesh, ud: mesh.userData, x: 0, z: 0, h: 0, vx: 0, vz: 0, y: null, speed: 0, cruise: U.rand(9, 14), stun: 0, honk: 0, circles: [0], cOff: 0, cRad: 0.55, wheelRot: 0, len: 1.9, wid: 0.7, lat: U.rand(0.1, 1.5), motor: true };
+      if (!this._place(c, 25, 320)) continue;
+      scene.add(mesh); this.cars.push(c);
     }
   },
   clear(scene) {

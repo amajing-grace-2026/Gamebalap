@@ -23,6 +23,7 @@ const Post = {
       comp.addPass(this.bloom);
       this.final = new THREE.ShaderPass(this.FinalShader);
       this.final.uniforms.exposure.value = T.exposure;
+      if (T.grade) { const u = this.final.uniforms; u.saturation.value = T.grade[0]; u.contrast.value = T.grade[1]; u.vignette.value = 0.8; }
       comp.addPass(this.final);
       this.comp = comp;
       this.enabled = true;

@@ -50,7 +50,7 @@ const World = {
     this.scene = scene;
     this.quality = quality;
     this.timeKey = TIMES[time] ? time : 'dusk';
-    const T = (this.T = TIMES[this.timeKey]);
+    const T = (this.T = this.isMalang ? Nyata.mood(this.timeKey, TIMES[this.timeKey]) : TIMES[this.timeKey]);
     this.walls = [];
     // Rendah: jarak pandang pendek (camera.far, diatur main.js) → kabut cukup tebal agar batasnya tak terlihat
     this.far = quality === 'low' ? 900 : 6000;
@@ -60,7 +60,7 @@ const World = {
     this.fogColor = new THREE.Color(T.fog);
     scene.background = this.fogColor.clone();
     scene.fog = new THREE.FogExp2(T.fog, quality === 'low' ? Math.max(T.fogD * 1.3, 2 / (this.far * 0.94)) : T.fogD);
-    this.sky = this._sky(T);
+    this.sky = (T.photo && Nyata.sky(T)) || this._sky(T);
     if (this.far < 2900) this.sky.scale.setScalar((this.far * 0.94) / 2900); // kubah langit tetap di dalam camera.far
     scene.add(this.sky);
     this.hemi = new THREE.HemisphereLight(T.hemiSky, T.hemiGround, T.hemiI);
@@ -84,7 +84,7 @@ const World = {
     this.lightK = 1;
 
     // ------------ env map untuk pantulan cat mobil, kaca & jalan basah
-    this.envMap = this._envMap(renderer, T);
+    this.envMap = (T.photo && Nyata.env(renderer, T)) || this._envMap(renderer, T);
     return T;
   },
 
