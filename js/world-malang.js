@@ -19,10 +19,11 @@ const MalangWorld = {
     Nyata.Cyber.prep(this); // kawasan rinci depan Cyber Mall
     Nyata.Dieng.prep(this); // Jl. Terusan Dieng, simpang, Jl. Raya Dieng
     Nyata.Langsep.prep(this); // Jl. Raya Langsep
+    Nyata.Ijen.prep(this); // bulevar Jl. Besar Ijen
     this._prepTerrain();
     this._prepRoads();
     this._customIjen();
-    if (Nyata.Cyber.on) { this.clears = (this.clears || []).concat(Nyata.Cyber.clears); this.extraBoxes = (this.extraBoxes || []).concat(Nyata.Cyber.boxes(), Nyata.Dieng.boxes(), Nyata.Langsep.boxes()); }
+    if (Nyata.Cyber.on) { this.clears = (this.clears || []).concat(Nyata.Cyber.clears); this.extraBoxes = (this.extraBoxes || []).concat(Nyata.Cyber.boxes(), Nyata.Dieng.boxes(), Nyata.Langsep.boxes(), Nyata.Ijen.boxes()); }
     this._prepAlun();
     this._prepColliders();
     this._prepGarage();
@@ -124,7 +125,7 @@ const MalangWorld = {
       for (let k = 0; k < r.chain.length - 1; k++) {
         const a = P[r.chain[k]], b = P[r.chain[k + 1]];
         add(a[0], a[1], a[2], b[0], b[1], b[2], r.hid ? 0.4 : r.w / 2, r, 0.05); // tinggi seragam: tak ada loncatan antar-ruas
-        if (this._hasWalk(r)) this.segs[this.segs.length - 1].walk = this.SW;
+        if (this._hasWalk(r)) this.segs[this.segs.length - 1].walk = this.SW; else if (r.ijen) this.segs[this.segs.length - 1].walk = 8.8; // tepi rumput & median taman
       }
     });
     D.croads.forEach((r) => {
@@ -134,7 +135,7 @@ const MalangWorld = {
     Nyata.Dieng.segs(add);
   },
   SW: 2.3, // lebar trotoar
-  _hasWalk(r) { return !r.stub && !r.rb && r.w >= 6; },
+  _hasWalk(r) { return !r.ijen && !r.polos && !r.stub && !r.rb && r.w >= 6; },
   // titik (x,z) berada di atas jalan LAIN (bukan ruas r)?
   _otherRoad(x, z, r) {
     const L = this._cell(x, z);
@@ -759,31 +760,7 @@ const MalangWorld = {
     {
       const Tr = D.trees.filter((t) => !this._cleared(t[0], t[2], 0)), palms = Tr.filter((t) => t[3]), rest = Tr.filter((t) => !t[3]);
       Nyata.trees(this, scene, rest, dark, shadows);
-      // palem raja (Jl. Ijen): batang tinggi ramping + mahkota pelepah yang melengkung
-      if (palms.length) {
-        const TH = 11;
-        const parts = [];
-        // pelepah menyirip: dua baris anak daun runcing di kiri-kanan tulang yang melengkung
-        const nF = quality === 'low' ? 10 : 15, nL = quality === 'low' ? 9 : 17;
-        for (let i = 0; i < nF; i++) {
-          const up = 0.95 - (i % 3) * 0.55, A = i / nF * Math.PI * 2 + (i % 3) * 0.2, ca = Math.cos(A), sa = Math.sin(A), V = [];
-          const at = (s) => [s * (3.7 - Math.abs(up) * 0.5), up * 2.4 * s - 2.5 * s * s], P3 = (x, y, z) => V.push(x * ca + z * sa, y, -x * sa + z * ca);
-          for (let k = 0; k < nL; k++) {
-            const s = 0.1 + 0.88 * k / nL, w = 0.62 / nL, [z0, y0] = at(s), [z1, y1] = at(s + w * 1.5), l = 1.0 * Math.pow(Math.sin(Math.PI * (0.16 + 0.76 * s)), 0.7), dr = 0.32 + (k % 3) * 0.16;
-            [-1, 1].forEach((d) => { P3(0, y0, z0); P3(0, y1, z1); P3(d * l * 0.86, y0 - l * dr, z0 + l * 0.6); });
-          }
-          for (let k = 0; k < 3; k++) { const [z0, y0] = at(k / 3), [z1, y1] = at((k + 1) / 3); P3(-0.05, y0, z0); P3(0.05, y0, z0); P3(0, y1, z1); }
-          const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); parts.push(f);
-        }
-        parts.push(new THREE.CylinderGeometry(0.32, 0.22, 1.1, 7).translate(0, -0.5, 0).toNonIndexed());
-        const arr = []; parts.forEach((g2) => arr.push(...g2.attributes.position.array));
-        const crownGeo = new THREE.BufferGeometry(); crownGeo.setAttribute('position', new THREE.Float32BufferAttribute(arr, 3)); crownGeo.computeVertexNormals();
-        const sc = (k) => 0.85 + ((k * 37) % 10) / 33, v3 = new THREE.Vector3();
-        this._tiled(scene, new THREE.CylinderGeometry(0.17, 0.26, TH, 7).translate(0, TH / 2, 0), new THREE.MeshStandardMaterial({ color: lin(0x9a9286).multiplyScalar(dark), roughness: 0.9 }), palms.length,
-          (k, m) => { const t = palms[k]; m.makeScale(1, sc(k), 1).setPosition(t[0], t[1], t[2]); }, { cast: shadows });
-        this._tiled(scene, crownGeo, new THREE.MeshStandardMaterial({ color: lin(0x5f8a3e).multiplyScalar(dark), roughness: 0.75, side: THREE.DoubleSide }), palms.length,
-          (k, m) => { const t = palms[k], s = sc(k); m.makeRotationY(k * 1.7).scale(v3.set(s, s, s)).setPosition(t[0], t[1] + TH * s, t[2]); }, { cast: shadows });
-      }
+      if (palms.length) Nyata.palms(this, scene, palms, dark, shadows);
     }
 
     // ---- lampu jalan di jalan utama (+ genangan cahaya saat senja/malam)
@@ -792,6 +769,7 @@ const MalangWorld = {
     Nyata.Cyber.build(this, scene, dark, shadows, night);
     Nyata.Dieng.build(this, scene, dark, shadows, night, tint);
     Nyata.Langsep.build(this, scene, dark, shadows, night, tint);
+    Nyata.Ijen.build(this, scene, dark, shadows, night, tint);
 
     // ---- landmark (sementara kotak + papan nama; detail menyusul dari foto)
     this._landmarks(scene, T, night, dark, shadows);

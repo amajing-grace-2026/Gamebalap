@@ -69,18 +69,18 @@ Nyata.Langsep = {
     [[1, 2553, 11.5, 0.9], [1, 2560, 15, 0.8], [1, 2487, 10, 0.8], [-1, 2438, 12, 0.8], [-1, 2536, 12.5, 0.75], [-1, 2529, 12, 0.7], [1, 2632.4, 9.5, 0.5]].forEach(([s, z, o, k]) => { const p = this.fr(s, z).P(0, o); tr(p[0], p[1], k); });
   },
   // tanah tidak boleh menyembul di atas aspal: turunkan sudut petak medan di titik yang terlalu tinggi
-  _rata(W) {
-    const D = W.D, T = W.T, P = D.pts, J = Nyata.Dieng.J, L = []; [J.l5, J.l6].forEach((r) => L.push([r.chain.map((i) => P[i]), r.w / 2]));
-    D.croads.forEach((r) => { const q = []; for (let k = 0; k < r.p.length; k += 3) q.push([r.p[k], r.p[k + 1], r.p[k + 2]]); if (q.some((p) => p[0] > -215 && p[0] < -40 && p[2] > 2418 && p[2] < 2660)) L.push([q, r.w / 2]); });
+  _rata(W, lanes, [bx0, bx1, bz0, bz1]) {
+    const D = W.D, T = W.T, P = D.pts, L = []; lanes.forEach((r) => L.push([r.chain.map((i) => P[i]), r.w / 2]));
+    D.croads.forEach((r) => { const q = []; for (let k = 0; k < r.p.length; k += 3) q.push([r.p[k], r.p[k + 1], r.p[k + 2]]); if (q.some((p) => p[0] > bx0 && p[0] < bx1 && p[2] > bz0 && p[2] < bz1)) L.push([q, r.w / 2]); });
     for (let it = 0; it < 3; it++) L.forEach(([q, hw]) => { for (let k = 0; k + 1 < q.length; k++) { const a = q[k], b = q[k + 1], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, nx = -(b[2] - a[2]) / l, nz = (b[0] - a[0]) / l; for (let t = 0; t < 1; t += 1.5 / l) for (let o = -hw; o <= hw + 0.01; o += hw) {
-      const x = a[0] + (b[0] - a[0]) * t + nx * o, z = a[2] + (b[2] - a[2]) * t + nz * o; if (x < -215 || x > -40 || z < 2418 || z > 2660) continue; const s = W.surface(x, z), e = W.terrainH(x, z) - s.y + 0.05; if (!s.seg || e <= 0) continue;
+      const x = a[0] + (b[0] - a[0]) * t + nx * o, z = a[2] + (b[2] - a[2]) * t + nz * o; if (x < bx0 || x > bx1 || z < bz0 || z > bz1) continue; const s = W.surface(x, z), e = W.terrainH(x, z) - s.y + 0.05; if (!s.seg || e <= 0) continue;
       const i = Math.floor((x - T.x0) / T.step), j = Math.floor((z - T.z0) / T.step); [0, 1].forEach((u) => [0, 1].forEach((v) => { T.h[(j + v) * T.nx + i + u] -= e; }));
     } } });
   },
   // penghalang mobil
   boxes() {
     if (!this.on) return [];
-    this._rata(MalangWorld);
+    this._rata(MalangWorld, [Nyata.Dieng.J.l5, Nyata.Dieng.J.l6], [-215, -40, 2418, 2660]);
     const O = [], add = (s, z, u0, u1, o0, o1) => { const f = this.fr(s, z), c = f.P((u0 + u1) / 2, (o0 + o1) / 2); O.push({ x: c[0], z: c[1], hw: (o1 - o0) / 2, hd: (u1 - u0) / 2, c: Math.cos(f.r), s: Math.sin(f.r) }); };
     this.B.forEach((b) => add(b.s, b.z, b.u0, b.u1, b.o0, b.o1));
     this.CARS.forEach(([s, z, o, x]) => (x ? add(s, z, -0.85, 0.85, o - 2, o + 2) : add(s, z, -2, 2, o - 0.85, o + 0.85))); this.GER.forEach(([s, z, o]) => add(s, z, -0.9, 0.9, o - 0.5, o + 0.6));
@@ -88,8 +88,8 @@ Nyata.Langsep = {
     return O;
   },
 
-  build(W, scene, dark, shadows, night, tint) {
-    if (!this.on) return;
+  // alat gambar bangunan, dipakai juga oleh kawasan lain (Nyata.Ijen)
+  _kit(W, dark, shadows, night, tint) {
     const N = Nyata, low = World.quality === 'low', M = {}, R = U.rng(5), K = {}, col = (h) => K[h] || (K[h] = (() => { const c = new THREE.Color(h).convertSRGBToLinear().multiplyScalar(dark); return [c.r, c.g, c.b]; })());
     const Q = (m, a, b, c, d, uv, h = '#ffffff') => { const q = M[m] || (M[m] = { p: [], u: [], c: [] }), k = col(h); q.p.push(...a, ...b, ...c, ...a, ...c, ...d); [0, 1, 2, 0, 2, 3].forEach((i) => { q.u.push(uv[i][0], uv[i][1]); q.c.push(k[0], k[1], k[2]); }); };
     // alat gambar dalam rangka jalan
@@ -180,6 +180,30 @@ Nyata.Langsep = {
         { let k = 1.55, h = -0.4; [[0.7, 1], [0.35, 1.12], [1.5, 0.86], [0.3, 1.1], [0.55, 0.85], [0.25, 0.98], [0.45, 0.7], [0.22, 0.82], [0.4, 0.52], [0.5, 0.3]].forEach(([d, s]) => { t.box('st', -5.1 - k * s, -5.1 + k * s, h, h + d, 9.4 - s * 1.15, 9.4 + s * 1.15, '#4d4d50'); h += d; }); } // gapura batu hitam
         t.flat('gr', 0, 21, 9, o - 7, 0.03, '#ffffff'); t.flat('pv', b.u0, 0, 9, o, 0.04, '#8b877f'); t.box("so", -11.9, -7, -0.4, 2.05, 8.6, 8.8, "#d9d6cf"); t.sign(10, -11.7, -7.2, 1.35, 1.8, 8.58); },
     };
+    // ===== bahan
+    const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ side: THREE.DoubleSide, roughness: 0.88, vertexColors: true }, o)), nm = (n, m, k) => (low ? {} : { normalMap: N.rep(n + '_n', m), normalScale: new THREE.Vector2(k, k) }), d3 = new THREE.Color(1, 1, 1);
+    const kaca = (e) => std({ color: new THREE.Color(0x2c3a45).convertSRGBToLinear(), roughness: 0.1, metalness: 0.45, envMap: World.envMap, envMapIntensity: 0.95, emissive: new THREE.Color(0xffd79a), emissiveIntensity: e });
+    const cv = (w, h, f) => { const c = Tex.canvas(w, h); f(c.getContext('2d'), w, h); const t = Tex.make(c, true); t.anisotropy = low ? 1 : 4; return t; };
+    const SG = [['KLINIK GIGI SEHAT', '#ffffff', '#1c5f8a'], ['BUAH & SAYUR SEGAR', '#1d3f8a', '#ffffff'], ['Rumah Makan Bata Merah', '#43261d', '#f2c45a'], ['STUDIO FOTO LANGSEP', '#24262a', '#f1f1ee'], ['TOKO LISTRIK TERANG', '#2b4a7a', '#ffffff'], ['OPTIK MALANG JAYA', '#8d2a22', '#ffffff'], ['GEDUNG LANGSEP 9', '#23262b', '#d8dade'], ['KOPI LANGSEP', '#e3e0d8', '#5a3a1c'], ['APOTEK SUMBER WARAS', '#1f6b46', '#ffffff'], ['BIMBEL CERDAS', '#4a4f55', '#ffd23f'], ['GEDUNG PENDIDIKAN MALANG', '#ebe9e3', '#25384f'], ['ATM CENTER', '#b32c37', '#ffffff'], ['ROTI  •  APOTEK  •  ATM', '#3b3e42', '#ffd98a'], ['PROMO AKHIR TAHUN', '#e9d7cf', '#7c2338'], ['PERPUSTAKAAN UMUM KOTA MALANG', '#efece4', '#7a2a1e'], ['MUSEUM BRAWIJAYA', '#e9e6dd', '#3c3a34']];
+    const sg = cv(1024, 1024, (q) => { q.textAlign = 'center'; q.textBaseline = 'middle'; SG.forEach(([s, b, f], i) => { q.fillStyle = b; q.fillRect(0, i * 64, 1024, 64); q.fillStyle = f; q.font = (i === 2 || i === 7 ? 'italic bold 46px Georgia' : 'bold 46px Arial'); q.fillText(s, 512, i * 64 + 34, 980); }); });
+    const lg = cv(256, 256, (q) => { q.fillStyle = '#c0211d'; q.fillRect(0, 0, 256, 256); q.fillStyle = '#fff'; q.fillRect(20, 20, 216, 216); q.fillStyle = '#1a1a1c'; q.fillRect(34, 34, 188, 140); q.fillStyle = '#fff'; q.font = '900 96px Arial'; q.textAlign = 'center'; q.fillText('SM', 128, 138); q.fillStyle = '#c0211d'; q.font = '900 34px Arial'; q.fillText('SWALAYAN', 128, 216, 200); });
+    const ad = cv(1024, 600, (q, w, h) => { const g = q.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#bfe0f2'); g.addColorStop(1, '#f4bcd4'); q.fillStyle = g; q.fillRect(0, 0, w, h); const r = U.rng(3); for (let i = 0; i < 26; i++) { const x = r() * w, y = h * 0.62 + r() * h * 0.4, s = 40 + r() * 50; for (let k = 0; k < 7; k++) { const a = k * 0.9; q.fillStyle = ['rgba(240,130,170,.7)', 'rgba(250,190,215,.8)', 'rgba(255,235,240,.8)'][(i + k) % 3]; q.beginPath(); q.ellipse(x + Math.cos(a) * s * 0.4, y + Math.sin(a) * s * 0.4, s * 0.5, s * 0.32, a, 0, 7); q.fill(); } } q.textAlign = 'center'; q.fillStyle = '#23408e'; q.font = '900 120px "Arial Black", Arial'; q.fillText('WANGI TAHAN LAMA', w / 2, 190, 940); q.fillStyle = '#ffffff'; q.fillRect(172, 238, 680, 82); q.fillStyle = '#b02a63'; q.font = 'bold 54px Arial'; q.fillText('Parfum mewah kelas dunia', w / 2, 298, 640); });
+    const pg = cv(128, 128, (q) => { q.clearRect(0, 0, 128, 128); q.fillStyle = '#fff'; for (let x = 4; x < 128; x += 16) { q.fillRect(x, 0, 4, 128); } q.fillRect(0, 8, 128, 7); q.fillRect(0, 108, 128, 7); q.lineWidth = 3; q.strokeStyle = '#fff'; for (let x = 14; x < 128; x += 32) { q.beginPath(); q.arc(x, 62, 9, 0, 7); q.stroke(); } }); pg.repeat.set(1 / 1.3, 1 / 1.5);
+    const mats = {
+      pl: std(Object.assign({ map: N.rep('plaster', 4), color: d3.clone().multiplyScalar(1.45) }, nm('plaster', 4, 0.5))), ge: std(Object.assign({ map: N.rep('genteng', 3.2), color: new THREE.Color(1.25, 1.5, 1.6) }, nm('genteng', 3.2, 1))), br: std(Object.assign({ map: N.rep('brick', 2) }, nm('brick', 2, 0.9))), st: std(Object.assign({ map: N.rep('stone', 1.4), color: d3.clone().multiplyScalar(1.6) }, nm('stone', 1.4, 0.9))),
+      pv: std(Object.assign({ map: N.rep('paving', 2.4), color: d3.clone().multiplyScalar(2.3), polygonOffset: true, polygonOffsetFactor: -1 }, nm('paving', 2.4, 0.7))), gr: std({ map: N.rep('grass', 2.6), color: new THREE.Color(0x9cc878).convertSRGBToLinear().multiplyScalar(dark) }), so: std({ roughness: 0.62, metalness: 0.05 }), ro: std({ map: N.rep('shutter', 2.2), roughness: 0.6, color: d3.clone().multiplyScalar(1.3) }), as: N.asphalt(false, tint),
+      ka: kaca(night ? 0.03 : 0), ke: kaca(0.5), sg: std({ map: sg, emissive: 0xffffff, emissiveMap: sg, emissiveIntensity: night ? 0.7 : 0, roughness: 0.6 }), lg: std({ map: lg, emissive: 0xffffff, emissiveMap: lg, emissiveIntensity: night ? 0.8 : 0 }), ad: std({ map: ad, emissive: 0xffffff, emissiveMap: ad, emissiveIntensity: night ? 0.7 : 0 }), pg: std({ map: pg, alphaTest: 0.35 }),
+    };
+    // ---- jadikan mesh per potong 110 m supaya ikut dimuat bertahap
+    const flush = (cell, more = {}, casts = ['pl', 'ge', 'so', 'br', 'st']) => { Object.assign(mats, more); Object.keys(M).forEach((k) => {
+      const m = M[k], cells = new Map(), n = m.p.length / 9; for (let i = 0; i < n; i++) { const c = cell(m.p[i * 9], m.p[i * 9 + 2]); let L = cells.get(c); if (!L) cells.set(c, (L = { p: [], u: [], c: [] })); for (let e = 0; e < 9; e++) { L.p.push(m.p[i * 9 + e]); L.c.push(m.c[i * 9 + e]); } for (let e = 0; e < 6; e++) L.u.push(m.u[i * 6 + e]); }
+      cells.forEach((L) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(L.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(L.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(L.c, 3)); g.computeVertexNormals(); const cast = shadows && casts.includes(k), o = new THREE.Mesh(g, mats[k]); o.castShadow = cast; o.receiveShadow = shadows; W._addTile(o, { cast }); });
+    }); };
+    return { N, low, M, R, Q, tools, S, mats, std, cv, nm, flush };
+  },
+  build(W, scene, dark, shadows, night, tint) {
+    if (!this.on) return;
+    const { N, low, R, Q, tools, S, flush } = this._kit(W, dark, shadows, night, tint);
     this.B.forEach((b) => { S[b.t](tools(this.fr(b.s, b.z)), b); });
 
     // ===== halaman depan bangunan mengikuti tanah
@@ -196,25 +220,7 @@ Nyata.Langsep = {
     this.GER.forEach(([s, z, o, c, pay]) => { const t = tools(this.fr(s, z)); t.box('so', -0.85, 0.85, 0.45, 1.05, o - 0.4, o + 0.4, c); t.box('ka', -0.8, 0.8, 1.05, 1.6, o - 0.34, o + 0.34, '#ffffff'); t.box('so', -1.05, 1.05, 2.0, 2.08, o - 0.65, o + 0.6, c); [-0.8, 0.8].forEach((u) => [-0.36, 0.36].forEach((q) => t.box('so', u - 0.025, u + 0.025, 0.1, 2.0, o + q - 0.025, o + q + 0.025, '#d8d5cc'))); [-0.45, 0.45].forEach((q) => { for (let i = 0; i < 10; i++) { const a = i * 0.62832, b = a + 0.62832, p = (g, r) => t.v(Math.cos(g) * r, 0.36 + Math.sin(g) * r, o + q); Q('so', p(a, 0.34), p(b, 0.34), p(b, 0.27), p(a, 0.27), [[0, 0], [1, 0], [1, 1], [0, 1]], '#1b1c1e'); } });
       if (pay) { t.cyl('so', 1.9, o, 0, 2.5, 0.025, 0.025, '#d0d0cc', 5); t.cyl('so', 1.9, o, 2.05, 2.6, 1.25, 0.03, pay, 8); t.box('so', 1.5, 2.3, 0.65, 0.7, o - 0.35, o + 0.35, '#2f6da3'); [1.2, 2.6].forEach((u) => t.box('so', u - 0.16, u + 0.16, 0, 0.42, o - 0.16, o + 0.16, '#b3372c')); } });
 
-    // ===== bahan
-    const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ side: THREE.DoubleSide, roughness: 0.88, vertexColors: true }, o)), nm = (n, m, k) => (low ? {} : { normalMap: N.rep(n + '_n', m), normalScale: new THREE.Vector2(k, k) }), d3 = new THREE.Color(1, 1, 1);
-    const kaca = (e) => std({ color: new THREE.Color(0x2c3a45).convertSRGBToLinear(), roughness: 0.1, metalness: 0.45, envMap: World.envMap, envMapIntensity: 0.95, emissive: new THREE.Color(0xffd79a), emissiveIntensity: e });
-    const cv = (w, h, f) => { const c = Tex.canvas(w, h); f(c.getContext('2d'), w, h); const t = Tex.make(c, true); t.anisotropy = low ? 1 : 4; return t; };
-    const SG = [['KLINIK GIGI SEHAT', '#ffffff', '#1c5f8a'], ['BUAH & SAYUR SEGAR', '#1d3f8a', '#ffffff'], ['Rumah Makan Bata Merah', '#43261d', '#f2c45a'], ['STUDIO FOTO LANGSEP', '#24262a', '#f1f1ee'], ['TOKO LISTRIK TERANG', '#2b4a7a', '#ffffff'], ['OPTIK MALANG JAYA', '#8d2a22', '#ffffff'], ['GEDUNG LANGSEP 9', '#23262b', '#d8dade'], ['KOPI LANGSEP', '#e3e0d8', '#5a3a1c'], ['APOTEK SUMBER WARAS', '#1f6b46', '#ffffff'], ['BIMBEL CERDAS', '#4a4f55', '#ffd23f'], ['GEDUNG PENDIDIKAN MALANG', '#ebe9e3', '#25384f'], ['ATM CENTER', '#b32c37', '#ffffff'], ['ROTI  •  APOTEK  •  ATM', '#3b3e42', '#ffd98a'], ['PROMO AKHIR TAHUN', '#e9d7cf', '#7c2338']];
-    const sg = cv(1024, 1024, (q) => { q.textAlign = 'center'; q.textBaseline = 'middle'; SG.forEach(([s, b, f], i) => { q.fillStyle = b; q.fillRect(0, i * 64, 1024, 64); q.fillStyle = f; q.font = (i === 2 || i === 7 ? 'italic bold 46px Georgia' : 'bold 46px Arial'); q.fillText(s, 512, i * 64 + 34, 980); }); });
-    const lg = cv(256, 256, (q) => { q.fillStyle = '#c0211d'; q.fillRect(0, 0, 256, 256); q.fillStyle = '#fff'; q.fillRect(20, 20, 216, 216); q.fillStyle = '#1a1a1c'; q.fillRect(34, 34, 188, 140); q.fillStyle = '#fff'; q.font = '900 96px Arial'; q.textAlign = 'center'; q.fillText('SM', 128, 138); q.fillStyle = '#c0211d'; q.font = '900 34px Arial'; q.fillText('SWALAYAN', 128, 216, 200); });
-    const ad = cv(1024, 600, (q, w, h) => { const g = q.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#bfe0f2'); g.addColorStop(1, '#f4bcd4'); q.fillStyle = g; q.fillRect(0, 0, w, h); const r = U.rng(3); for (let i = 0; i < 26; i++) { const x = r() * w, y = h * 0.62 + r() * h * 0.4, s = 40 + r() * 50; for (let k = 0; k < 7; k++) { const a = k * 0.9; q.fillStyle = ['rgba(240,130,170,.7)', 'rgba(250,190,215,.8)', 'rgba(255,235,240,.8)'][(i + k) % 3]; q.beginPath(); q.ellipse(x + Math.cos(a) * s * 0.4, y + Math.sin(a) * s * 0.4, s * 0.5, s * 0.32, a, 0, 7); q.fill(); } } q.textAlign = 'center'; q.fillStyle = '#23408e'; q.font = '900 120px "Arial Black", Arial'; q.fillText('WANGI TAHAN LAMA', w / 2, 190, 940); q.fillStyle = '#ffffff'; q.fillRect(172, 238, 680, 82); q.fillStyle = '#b02a63'; q.font = 'bold 54px Arial'; q.fillText('Parfum mewah kelas dunia', w / 2, 298, 640); });
-    const pg = cv(128, 128, (q) => { q.clearRect(0, 0, 128, 128); q.fillStyle = '#fff'; for (let x = 4; x < 128; x += 16) { q.fillRect(x, 0, 4, 128); } q.fillRect(0, 8, 128, 7); q.fillRect(0, 108, 128, 7); q.lineWidth = 3; q.strokeStyle = '#fff'; for (let x = 14; x < 128; x += 32) { q.beginPath(); q.arc(x, 62, 9, 0, 7); q.stroke(); } }); pg.repeat.set(1 / 1.3, 1 / 1.5);
-    const mats = {
-      pl: std(Object.assign({ map: N.rep('plaster', 4), color: d3.clone().multiplyScalar(1.45) }, nm('plaster', 4, 0.5))), ge: std(Object.assign({ map: N.rep('genteng', 3.2), color: new THREE.Color(1.25, 1.5, 1.6) }, nm('genteng', 3.2, 1))), br: std(Object.assign({ map: N.rep('brick', 2) }, nm('brick', 2, 0.9))), st: std(Object.assign({ map: N.rep('stone', 1.4), color: d3.clone().multiplyScalar(1.6) }, nm('stone', 1.4, 0.9))),
-      pv: std(Object.assign({ map: N.rep('paving', 2.4), color: d3.clone().multiplyScalar(2.3), polygonOffset: true, polygonOffsetFactor: -1 }, nm('paving', 2.4, 0.7))), gr: std({ map: N.rep('grass', 2.6), color: new THREE.Color(0x9cc878).convertSRGBToLinear().multiplyScalar(dark) }), so: std({ roughness: 0.62, metalness: 0.05 }), ro: std({ map: N.rep('shutter', 2.2), roughness: 0.6, color: d3.clone().multiplyScalar(1.3) }), as: N.asphalt(false, tint),
-      ka: kaca(night ? 0.03 : 0), ke: kaca(0.5), sg: std({ map: sg, emissive: 0xffffff, emissiveMap: sg, emissiveIntensity: night ? 0.7 : 0, roughness: 0.6 }), lg: std({ map: lg, emissive: 0xffffff, emissiveMap: lg, emissiveIntensity: night ? 0.8 : 0 }), ad: std({ map: ad, emissive: 0xffffff, emissiveMap: ad, emissiveIntensity: night ? 0.7 : 0 }), pg: std({ map: pg, alphaTest: 0.35 }),
-    };
-    // ---- jadikan mesh per potong 110 m supaya ikut dimuat bertahap
-    Object.keys(M).forEach((k) => {
-      const m = M[k], cells = new Map(), n = m.p.length / 9; for (let i = 0; i < n; i++) { const c = Math.floor((m.p[i * 9 + 2] - 2340) / 110) * 2 + (m.p[i * 9] > this.lane(1, U.clamp(m.p[i * 9 + 2], 2345, 2690))[0] - 6 ? 1 : 0); let L = cells.get(c); if (!L) cells.set(c, (L = { p: [], u: [], c: [] })); for (let e = 0; e < 9; e++) { L.p.push(m.p[i * 9 + e]); L.c.push(m.c[i * 9 + e]); } for (let e = 0; e < 6; e++) L.u.push(m.u[i * 6 + e]); }
-      cells.forEach((L) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(L.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(L.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(L.c, 3)); g.computeVertexNormals(); const cast = shadows && ['pl', 'ge', 'so', 'br', 'st'].includes(k), o = new THREE.Mesh(g, mats[k]); o.castShadow = cast; o.receiveShadow = shadows; W._addTile(o, { cast }); });
-    });
+    flush((x, z) => Math.floor((z - 2340) / 110) * 2 + (x > this.lane(1, U.clamp(z, 2345, 2690))[0] - 6 ? 1 : 0));
     // ===== mobil & motor parkir, tanaman pagar
     const HEX = ['#101114', '#e9eaea', '#a4a8ad', '#c9cbcb', '#5c6066', '#7a1a1c', '#2b3a55', '#6b5d4c', '#dfe0e0'], q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
     ['hatch', 'mpv'].forEach((ty, i) => {

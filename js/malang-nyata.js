@@ -422,7 +422,7 @@ const Nyata = {
       for (let k = 1; k < ch.length - 1; k++) {
         const a = P[ch[k - 1]], p = P[ch[k]], b = P[ch[k + 1]]; acc += Math.hypot(p[0] - a[0], p[2] - a[2]); if (acc < 36) continue;
         let tx = b[0] - a[0], tz = b[2] - a[2]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
-        const o = r.w / 2 + 1.95, x = p[0] + tz * o, z = p[2] - tx * o; // sisi kiri arah data (= trotoar luar untuk jalan satu arah)
+        const o = r.w / 2 + (r.ijen ? 7.1 : 1.95), x = p[0] + tz * o, z = p[2] - tx * o; // sisi kiri arah data (= trotoar luar untuk jalan satu arah)
         if (Nyata.Dieng.cut(x, z) || W._otherRoad(x, z, r) || W._otherRoad(p[0] + tz * (o + 4), p[2] - tx * (o + 4), r)) { run.push(null); continue; }
         acc = 0; const q = { x, y: p[1], z, tx, tz }; run.push(q); poles.push(q);
       }
