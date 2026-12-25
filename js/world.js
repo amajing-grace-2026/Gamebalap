@@ -618,11 +618,13 @@ const World = {
     const v = 0.5 - Math.asin(sd.y) / Math.PI;
     if (T.sun) {
       const sx = u * 1024, sy = v * 512;
-      const halo = g.createRadialGradient(sx, sy, 0, sx, sy, 260);
+      [-1024, 0, 1024].forEach((o) => { // tepi kiri & kanan kanvas bertemu di langit → gambar ulang di seberangnya
+      const halo = g.createRadialGradient(sx + o, sy, 0, sx + o, sy, 260);
       halo.addColorStop(0, 'rgba(255,230,180,0.85)');
       halo.addColorStop(0.15, 'rgba(255,200,140,0.35)');
       halo.addColorStop(1, 'rgba(255,180,120,0)');
       g.fillStyle = halo; g.fillRect(0, 0, 1024, 512);
+      });
     }
     if (T.stars) {
       for (let i = 0; i < 900; i++) {
@@ -640,7 +642,7 @@ const World = {
         const lit = this.timeKey === 'dusk' ? `rgba(255,${170 + r() * 50},${150 + r() * 40},${0.35 * T.clouds})` : `rgba(255,255,255,${0.5 * T.clouds})`;
         cg.addColorStop(0, lit); cg.addColorStop(1, 'rgba(255,255,255,0)');
         g.fillStyle = cg;
-        g.save(); g.translate(cx, cy); g.scale(1, h / w); g.beginPath(); g.arc(0, 0, w, 0, Math.PI * 2); g.fill(); g.restore();
+        [-1024, 0, 1024].forEach((o) => { g.save(); g.translate(cx + o, cy); g.scale(1, h / w); g.translate(-cx, -cy); g.beginPath(); g.arc(cx, cy, w, 0, Math.PI * 2); g.fill(); g.restore(); });
       }
     }
     return c;

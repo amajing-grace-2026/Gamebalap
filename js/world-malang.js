@@ -17,10 +17,11 @@ const MalangWorld = {
     this.active = true;
     this._useReal();
     Nyata.Cyber.prep(this); // kawasan rinci depan Cyber Mall
+    Nyata.Dieng.prep(this); // Jl. Terusan Dieng, simpang, Jl. Raya Dieng
     this._prepTerrain();
     this._prepRoads();
     this._customIjen();
-    if (Nyata.Cyber.on) { this.clears = (this.clears || []).concat(Nyata.Cyber.clears); this.extraBoxes = (this.extraBoxes || []).concat(Nyata.Cyber.boxes()); }
+    if (Nyata.Cyber.on) { this.clears = (this.clears || []).concat(Nyata.Cyber.clears); this.extraBoxes = (this.extraBoxes || []).concat(Nyata.Cyber.boxes(), Nyata.Dieng.boxes()); }
     this._prepAlun();
     this._prepColliders();
     this._prepGarage();
@@ -106,7 +107,7 @@ const MalangWorld = {
     const add = (ax, ay, az, bx, by, bz, hw, road, lift) => {
       const s = { ax, ay, az, bx, by, bz, hw, road, lift };
       this.segs.push(s);
-      const r = hw + 3; // + trotoar
+      const r = hw < 0 ? 8 : hw + 3; // + trotoar (hw < 0 = taman median)
       const i0 = Math.floor((Math.min(ax, bx) - r) / C), i1 = Math.floor((Math.max(ax, bx) + r) / C);
       const j0 = Math.floor((Math.min(az, bz) - r) / C), j1 = Math.floor((Math.max(az, bz) + r) / C);
       for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
@@ -115,12 +116,13 @@ const MalangWorld = {
         if (!L) { L = []; this.grid.set(k, L); }
         L.push(s);
       }
+      return s;
     };
     D.roads.forEach((r) => {
       const lift = r.hw.startsWith('primary') ? 0.06 : 0.04;
       for (let k = 0; k < r.chain.length - 1; k++) {
         const a = P[r.chain[k]], b = P[r.chain[k + 1]];
-        add(a[0], a[1], a[2], b[0], b[1], b[2], r.w / 2, r, 0.05); // tinggi seragam: tak ada loncatan antar-ruas
+        add(a[0], a[1], a[2], b[0], b[1], b[2], r.hid ? 0.4 : r.w / 2, r, 0.05); // tinggi seragam: tak ada loncatan antar-ruas
         if (this._hasWalk(r)) this.segs[this.segs.length - 1].walk = this.SW;
       }
     });
@@ -128,6 +130,7 @@ const MalangWorld = {
       const p = r.p;
       for (let k = 0; k + 5 < p.length; k += 3) add(p[k], p[k + 1], p[k + 2], p[k + 3], p[k + 4], p[k + 5], r.w / 2, null, 0.02);
     });
+    Nyata.Dieng.segs(add);
   },
   SW: 2.3, // lebar trotoar
   _hasWalk(r) { return !r.stub && !r.rb && r.w >= 6; },
@@ -485,6 +488,7 @@ const MalangWorld = {
         const L = this.grid.get(i * 100003 + j);
         if (!L) continue;
         for (const s of L) {
+          if (s.hw < 0) continue; // taman median
           const dx = s.bx - s.ax, dz = s.bz - s.az, l2 = dx * dx + dz * dz || 1;
           const t = U.clamp(((x - s.ax) * dx + (z - s.az) * dz) / l2, 0, 1);
           const px = s.ax + dx * t, pz = s.az + dz * t;
@@ -585,6 +589,7 @@ const MalangWorld = {
     World.asphaltMat = asph;
     const rp = [], ru = [], ri = [], sp = [], si = [];
     D.roads.forEach((r) => {
+      if (r.hid) return;
       const ch = r.chain, n = ch.length, hw = r.w / 2, lift = r.hw.startsWith('primary') ? 0.06 : 0.04;
       let v = 0; const base = rp.length / 3, sbase = sp.length / 3;
       for (let k = 0; k < n; k++) {
@@ -597,7 +602,7 @@ const MalangWorld = {
         ru.push(0, v / 9, 1, v / 9);
         sp.push(p[0] + nx * (hw + 0.4), y - 0.02, p[2] + nz * (hw + 0.4), p[0] + nx * (hw + 0.4), y - 1.2, p[2] + nz * (hw + 0.4),
           p[0] - nx * (hw + 0.4), y - 0.02, p[2] - nz * (hw + 0.4), p[0] - nx * (hw + 0.4), y - 1.2, p[2] - nz * (hw + 0.4));
-        if (k < n - 1) {
+        if (k < n - 1 && !Nyata.Dieng.onPlate((p[0] + P[ch[k + 1]][0]) / 2, (p[2] + P[ch[k + 1]][2]) / 2)) { // di simpang Dieng bidang aspalnya sendiri
           const a0 = base + k * 2; ri.push(a0, a0 + 2, a0 + 1, a0 + 1, a0 + 2, a0 + 3);
           const s0 = sbase + k * 4; si.push(s0, s0 + 1, s0 + 4, s0 + 4, s0 + 1, s0 + 5, s0 + 2, s0 + 6, s0 + 3, s0 + 3, s0 + 6, s0 + 7);
         }
@@ -618,33 +623,52 @@ const MalangWorld = {
     {
       const SW = this.SW, wp = [], wu = [], wi = [];
       D.roads.forEach((r) => {
-        if (!this._hasWalk(r)) return;
+        if (r.hid || !this._hasWalk(r)) return;
         const ch = r.chain, n = ch.length, hw = r.w / 2;
+        const Dg = Nyata.Dieng;
+        // titik ke-k + pecahan f (0..1) menuju titik berikutnya
+        const nrm = (k) => { const a = P[ch[Math.max(0, k - 1)]], b = P[ch[Math.min(n - 1, k + 1)]], tx = b[0] - a[0], tz = b[2] - a[2], L = Math.hypot(tx, tz) || 1; return [-tz / L, tx / L]; };
         [1, -1].forEach((sd) => {
-          let prevOk = false, v = 0, prevMed = false;
-          for (let k = 0; k < n; k++) {
-            const p = P[ch[k]], a = P[ch[Math.max(0, k - 1)]], b = P[ch[Math.min(n - 1, k + 1)]];
-            let tx = b[0] - a[0], tz = b[2] - a[2]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
-            const nx = -tz * sd, nz = tx * sd;
-            if (k > 0) v += Math.hypot(p[0] - P[ch[k - 1]][0], p[2] - P[ch[k - 1]][2]);
-            const ok = !this._otherRoad(p[0] + nx * (hw + 0.5), p[2] + nz * (hw + 0.5), r) && !this._otherRoad(p[0] + nx * (hw + SW), p[2] + nz * (hw + SW), r) && !this._otherRoad(p[0] + nx * (hw + SW / 2), p[2] + nz * (hw + SW / 2), r);
-            const y = p[1] + 0.05, base = wp.length / 3;
+          const st = (k, f) => {
+            const a = P[ch[k]], b = P[ch[Math.min(n - 1, k + 1)]], u = nrm(k), w = nrm(Math.min(n - 1, k + 1)); let nx = u[0] + (w[0] - u[0]) * f, nz = u[1] + (w[1] - u[1]) * f; const L = Math.hypot(nx, nz) || 1; nx *= sd / L; nz *= sd / L;
+            const p = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f], X = (o) => p[0] + nx * (hw + o), Z = (o) => p[2] + nz * (hw + o);
+            const ok = !this._otherRoad(X(0.5), Z(0.5), r) && !this._otherRoad(X(SW), Z(SW), r) && !this._otherRoad(X(SW / 2), Z(SW / 2), r) && !Dg.cut(X(0.5), Z(0.5));
             // jalur kembar: sela di antara dua arah = median tanah berpohon, bukan trotoar
-            let gap = 0; for (let g = SW + 0.4; g < 9 && !gap; g += 0.6) if (this._otherRoad(p[0] + nx * (hw + g), p[2] + nz * (hw + g), r)) gap = g;
+            let gap = 0; if (ok) for (let g = SW + 0.4; g < 9 && !gap; g += 0.6) if (this._otherRoad(X(g), Z(g), r)) gap = g;
+            // ujung median membulat: sisakan ruang untuk lengkungannya
+            const e = gap ? Math.min(2.2, gap / 2) : 0, tx = nz * sd, tz = -nx * sd;
+            if (gap && [e, -e].some((q) => this._otherRoad(X(gap / 2) + tx * q, Z(gap / 2) + tz * q, r))) return { p, nx, nz, ok: false, gap };
+            return { p, nx, nz, ok, gap, e, tx, tz };
+          };
+          const put = (s, v) => {
+            const { p, nx, nz, gap } = s, y = p[1] + 0.05, base = wp.length / 3;
             // kedua jalur bisa beda tinggi: tepi median bertemu di tengah
             const yo = gap ? this.surface(p[0] + nx * (hw + gap), p[2] + nz * (hw + gap)).y : 0, ye = gap ? (y + yo) / 2 + 0.16 : y + 0.16;
-            const med = !!gap, wd = med ? Math.max(SW, gap / 2 + 0.35) : SW, u0 = med ? 10 : 0;
+            const wd = gap ? Math.max(SW, gap / 2 + 0.35) : SW, u0 = gap ? 10 : 0;
             wp.push(p[0] + nx * hw, y - 0.05, p[2] + nz * hw, p[0] + nx * hw, y + 0.16, p[2] + nz * hw,
               p[0] + nx * (hw + wd), ye, p[2] + nz * (hw + wd), p[0] + nx * (hw + wd), ye - 0.96, p[2] + nz * (hw + wd));
             wu.push(u0, v / 2, u0 + 0.1, v / 2, u0 + 1, v / 2, u0 + 1.1, v / 2);
-            if (ok && prevOk && med !== prevMed) for (let f = 0; f < 4; f++) wu[(base - 4 + f) * 2] = u0 + [0, 0.1, 1, 1.1][f];
-            prevMed = med;
-            if (ok && prevOk) {
-              const q = base - 4;
-              for (let f = 0; f < 3; f++) wi.push(q + f, base + f, q + f + 1, q + f + 1, base + f, base + f + 1);
-            }
-            prevOk = ok;
+            return base;
+          };
+          // tutup ujung: trotoar rata, median melengkung (dir = arah keluar, +1 searah data jalan)
+          const cap = (b, s, dir) => {
+            if (!s.gap) { wi.push(b, b + 1, b + 2, b, b + 2, b + 3); return; }
+            const V = (o) => wp.slice((b + o) * 3, (b + o) * 3 + 3), t = V(1), m = V(2), v0 = wu[b * 2 + 1], c = wp.length / 3; wp.push(...m); wu.push(10.6, v0);
+            for (let i = 0; i <= 6; i++) { const a = i / 6 * Math.PI / 2, q = 1 - Math.cos(a), h = Math.sin(a) * s.e * dir, x = t[0] + (m[0] - t[0]) * q + s.tx * h, z = t[2] + (m[2] - t[2]) * q + s.tz * h, y = t[1] + (m[1] - t[1]) * q; wp.push(x, y - 0.9, z, x, y, z); wu.push(10, v0 + i * 0.25, 10.1, v0 + i * 0.25); if (i) { const k = c + 1 + i * 2; wi.push(k - 2, k, k - 1, k - 1, k, k + 1, c, k - 1, k + 1); } }
+          };
+          // cari titik pergantian keadaan di antara k-1 dan k, supaya ujungnya pas di tepi jalan (bukan terpotong per 5 m)
+          const bis = (k, same) => { let lo = 0, hi = 1; for (let i = 0; i < 6; i++) { const m = (lo + hi) / 2; if (same(st(k, m))) lo = m; else hi = m; } return [lo, hi]; };
+          let prev = null, v = 0, last = -1; // last = titik dasar penampang sebelumnya (-1 = sedang terputus)
+          const link = (b) => { for (let f = 0; f < 3; f++) wi.push(last + f, b + f, last + f + 1, last + f + 1, b + f, b + f + 1); last = b; };
+          for (let k = 0; k < n; k++) {
+            const s = st(k, 0), d = k ? Math.hypot(s.p[0] - P[ch[k - 1]][0], s.p[2] - P[ch[k - 1]][2]) : 0;
+            if (prev && prev.ok && !s.ok) { const [f] = bis(k - 1, (q) => q.ok), e = st(k - 1, f); if (e.ok && !!e.gap === !!prev.gap && f > 0.02) link(put(e, v + d * f)); cap(last, f > 0.02 && e.ok && !!e.gap === !!prev.gap ? e : prev, 1); last = -1; }
+            else if (prev && !prev.ok && s.ok) { const [, f] = bis(k - 1, (q) => !q.ok), e = st(k - 1, f); if (e.ok && !!e.gap === !!s.gap && f < 0.98) { last = put(e, v + d * f); cap(last, e, -1); link(put(s, v + d)); } else { last = put(s, v + d); cap(last, s, -1); } }
+            else if (s.ok && prev && !!s.gap !== !!prev.gap) { const [lo, hi] = bis(k - 1, (q) => q.ok && !!q.gap === !!prev.gap), a = st(k - 1, lo), b = st(k - 1, hi); const a1 = a.ok && !!a.gap === !!prev.gap, b1 = b.ok && !!b.gap === !!s.gap; if (a1) link(put(a, v + d * lo)); cap(last, a1 ? a : prev, 1); last = put(b1 ? b : s, v + d * hi); cap(last, b1 ? b : s, -1); link(put(s, v + d)); }
+            else if (s.ok) { const b = put(s, v + d); if (last < 0) { last = b; cap(b, s, -1); } else link(b); }
+            v += d; prev = s;
           }
+          if (last >= 0) cap(last, prev, 1);
         });
       });
       mesh(wp, wi, Nyata.walk(dark), wu);
@@ -653,7 +677,7 @@ const MalangWorld = {
     {
       const cnt = new Map(), wOf = new Map();
       D.roads.forEach((r) => r.chain.forEach((i) => { cnt.set(i, (cnt.get(i) || 0) + 1); wOf.set(i, Math.max(wOf.get(i) || 0, r.w)); }));
-      const jn = [...cnt.entries()].filter(([, c]) => c >= 2).map(([i]) => i);
+      const jn = [...cnt.entries()].filter(([i, c]) => c >= 2 && !Nyata.Dieng.onPlate(P[i][0], P[i][2])).map(([i]) => i);
       this._tiled(scene, new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2),
         asph0, jn.length,
         (k, m) => { const p = P[jn[k]], r = wOf.get(jn[k]) / 2 + 0.6; m.makeScale(r, 1, r).setPosition(p[0], p[1] + 0.085, p[2]); },
@@ -738,12 +762,17 @@ const MalangWorld = {
       if (palms.length) {
         const TH = 11;
         const parts = [];
-        for (let i = 0; i < 10; i++) {
-          const f = new THREE.PlaneGeometry(0.75, 3.8, 1, 3).rotateX(-Math.PI / 2).translate(0, 0, 1.9);
-          const pos = f.attributes.position;
-          for (let k = 0; k < pos.count; k++) { const zz = pos.getZ(k); pos.setY(k, -0.09 * zz * zz); pos.setX(k, pos.getX(k) * (1 - zz / 4.5)); }
-          f.rotateX(-0.25 + (i % 2) * 0.35).rotateY((i / 10) * Math.PI * 2 + (i % 2) * 0.3);
-          parts.push(f.toNonIndexed());
+        // pelepah menyirip: dua baris anak daun runcing di kiri-kanan tulang yang melengkung
+        const nF = quality === 'low' ? 10 : 15, nL = quality === 'low' ? 9 : 17;
+        for (let i = 0; i < nF; i++) {
+          const up = 0.95 - (i % 3) * 0.55, A = i / nF * Math.PI * 2 + (i % 3) * 0.2, ca = Math.cos(A), sa = Math.sin(A), V = [];
+          const at = (s) => [s * (3.7 - Math.abs(up) * 0.5), up * 2.4 * s - 2.5 * s * s], P3 = (x, y, z) => V.push(x * ca + z * sa, y, -x * sa + z * ca);
+          for (let k = 0; k < nL; k++) {
+            const s = 0.1 + 0.88 * k / nL, w = 0.62 / nL, [z0, y0] = at(s), [z1, y1] = at(s + w * 1.5), l = 1.0 * Math.pow(Math.sin(Math.PI * (0.16 + 0.76 * s)), 0.7), dr = 0.32 + (k % 3) * 0.16;
+            [-1, 1].forEach((d) => { P3(0, y0, z0); P3(0, y1, z1); P3(d * l * 0.86, y0 - l * dr, z0 + l * 0.6); });
+          }
+          for (let k = 0; k < 3; k++) { const [z0, y0] = at(k / 3), [z1, y1] = at((k + 1) / 3); P3(-0.05, y0, z0); P3(0.05, y0, z0); P3(0, y1, z1); }
+          const f = new THREE.BufferGeometry(); f.setAttribute('position', new THREE.Float32BufferAttribute(V, 3)); parts.push(f);
         }
         parts.push(new THREE.CylinderGeometry(0.32, 0.22, 1.1, 7).translate(0, -0.5, 0).toNonIndexed());
         const arr = []; parts.forEach((g2) => arr.push(...g2.attributes.position.array));
@@ -751,7 +780,7 @@ const MalangWorld = {
         const sc = (k) => 0.85 + ((k * 37) % 10) / 33, v3 = new THREE.Vector3();
         this._tiled(scene, new THREE.CylinderGeometry(0.17, 0.26, TH, 7).translate(0, TH / 2, 0), new THREE.MeshStandardMaterial({ color: lin(0x9a9286).multiplyScalar(dark), roughness: 0.9 }), palms.length,
           (k, m) => { const t = palms[k]; m.makeScale(1, sc(k), 1).setPosition(t[0], t[1], t[2]); }, { cast: shadows });
-        this._tiled(scene, crownGeo, new THREE.MeshStandardMaterial({ color: lin(0x4f8a3a).multiplyScalar(dark), roughness: 0.9, side: THREE.DoubleSide }), palms.length,
+        this._tiled(scene, crownGeo, new THREE.MeshStandardMaterial({ color: lin(0x5f8a3e).multiplyScalar(dark), roughness: 0.75, side: THREE.DoubleSide }), palms.length,
           (k, m) => { const t = palms[k], s = sc(k); m.makeRotationY(k * 1.7).scale(v3.set(s, s, s)).setPosition(t[0], t[1] + TH * s, t[2]); }, { cast: shadows });
       }
     }
@@ -760,6 +789,7 @@ const MalangWorld = {
     this._streetLights(scene, T, night, dusk);
     Nyata.wires(this, scene, dark, shadows);
     Nyata.Cyber.build(this, scene, dark, shadows, night);
+    Nyata.Dieng.build(this, scene, dark, shadows, night, tint);
 
     // ---- landmark (sementara kotak + papan nama; detail menyusul dari foto)
     this._landmarks(scene, T, night, dark, shadows);
@@ -1049,7 +1079,7 @@ const MalangWorld = {
   _streetLights(scene, T, night, dusk) {
     const D = this.D, P = D.pts, spots = [];
     D.roads.forEach((r) => {
-      if (r.stub || r.w < 6) return;
+      if (r.stub || r.hid || r.w < 6) return;
       const ch = r.chain;
       let acc = 17, side = 1;
       for (let k = 1; k < ch.length - 1; k++) {
@@ -1058,6 +1088,7 @@ const MalangWorld = {
         if (acc < 34) continue;
         acc = 0; side = -side;
         const b = P[ch[k + 1]];
+        if (Nyata.Dieng.onPlate(p[0], p[2])) continue;
         let tx = b[0] - a[0], tz = b[2] - a[2]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
         spots.push({ k, ch, p, tx, tz, nx: -tz * side, nz: tx * side, hw: r.w / 2 });
       }

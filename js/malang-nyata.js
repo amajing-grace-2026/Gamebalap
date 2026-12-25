@@ -417,7 +417,7 @@ const Nyata = {
         const a = P[ch[k - 1]], p = P[ch[k]], b = P[ch[k + 1]]; acc += Math.hypot(p[0] - a[0], p[2] - a[2]); if (acc < 36) continue;
         let tx = b[0] - a[0], tz = b[2] - a[2]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
         const o = r.w / 2 + 1.95, x = p[0] + tz * o, z = p[2] - tx * o; // sisi kiri arah data (= trotoar luar untuk jalan satu arah)
-        if (W._otherRoad(x, z, r) || W._otherRoad(p[0] + tz * (o + 4), p[2] - tx * (o + 4), r)) { run.push(null); continue; }
+        if (Nyata.Dieng.cut(x, z) || W._otherRoad(x, z, r) || W._otherRoad(p[0] + tz * (o + 4), p[2] - tx * (o + 4), r)) { run.push(null); continue; }
         acc = 0; const q = { x, y: p[1], z, tx, tz }; run.push(q); poles.push(q);
       }
       for (let i = 0; i + 1 < run.length; i++) {
@@ -554,7 +554,7 @@ Nyata.Cyber = {
 
     // ===== teras batu bertingkat + tanaman pagar di sepanjang trotoar
     const L0 = this.line(0.1), L1 = this.line(1.7), L2 = this.line(3.3), gy = 23.1;
-    g.wall('stone', L0, gy - 0.8, gy + 1.05); g.strip('grey', L0, this.line(0.4), gy + 1.05); g.strip('soil', this.line(0.4), L1, gy + 0.95); g.wall('stone', L1, gy + 0.8, F); g.strip('grey', L1, this.line(2.0), F); g.strip('soil', this.line(2.0), L2, F - 0.08);
+    g.wall('stone', L0, gy - 2, gy + 1.05); g.strip('grey', L0, this.line(0.4), gy + 1.05); g.strip('soil', this.line(0.4), L1, gy + 0.95); g.wall('stone', L1, gy + 0.8, F); g.strip('grey', L1, this.line(2.0), F); g.strip('soil', this.line(2.0), L2, F - 0.08);
     const nE = L2[0], sE = L2[L2.length - 1];
     g.cap('pave', L2.concat([[-121.5, 2385], [-150, 2385], [-172, 2345], [-146, 2341], nE]).filter((p, i, a) => !i || p !== a[0]), F - 0.05);
     g.wall('stone', [[-114.2, 2341.5], [-146, 2341]], 22, F); g.strip('soil', [[-114.2, 2341.5], [-146, 2341]], [[-114.8, 2343.4], [-146, 2343]], F + 0.02); g.wall('stone', [L0[0], [-114.2, 2341.5]], 22, F); g.strip('soil', [L0[0], [-114.2, 2341.5]], [nE, [-117, 2343.4]], F);
