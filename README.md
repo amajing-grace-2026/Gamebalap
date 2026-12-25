@@ -22,18 +22,12 @@ Browser yang disarankan: Chrome / Edge / Firefox terbaru. Bisa juga di HP (kontr
 
 | Fitur | Keterangan |
 |---|---|
-| Kota terbuka "Neopolis" | 8×8 blok, gedung kaca & beton, papan neon, lampu jalan, pohon, taman, lalu lintas (lajur kiri) |
-| Terowongan Bukit Kabut | Jalan lintas dari sisi timur kota menembus bukit (terowongan 200 m berdinding keramik & lampu kuning) |
-| Bandara Neopolis | Landasan pacu 700 m, terminal, menara kontrol, hanggar, pesawat parkir — bisa dijelajahi dengan mobil |
-| Landmark kota | **Asus Store Malang** (fasad berlubang + spanduk biru), **Asus Service Center Malang** dua blok di utaranya, **Mall** bundar bergaris merah-putih tepat di seberang Service Center, dan **Stasiun Malang** di selatan kota (pelataran parkir, peron, menara jam) dengan **kereta** yang lewat & berhenti di peron. Semua muncul di peta, bisa dipilih untuk GPS |
-| Jalan Kajoetangan Heritage | Jalan berbatu andesit dengan trotoar pola wajik, gapura, deretan toko & cafe bergaya kolonial (meja payung, kanopi bergaris), lampu jalan klasik, bangku & pohon peneduh, serta **Grand Citihub Hotel** (balkon putih bertanaman, fasad terakota, rangka magenta, carport) |
-| Toko Calosa | Gedung gelap modern 2 lantai, etalase kaca lantai atas, plafon kayu berlampu, tangga lebar dengan spanduk merah, motor parkir, pagar bilah hitam, papan reklame |
+| Kota terbuka Malang | Jalan, tikungan & tanjakan mengikuti peta asli (OpenStreetMap). Kawasan rinci: Cyber Mall, Jl. Dieng, Jl. Langsep, Jl. Ijen, Simpang Balapan, dan Jl. Kawi (sampai Kawi timur) |
 | Lampu lalu lintas | Di setiap simpang 3/4 arah; mobil lalu lintas berhenti saat merah. Lalu lintas lebih ramai dan selalu berada di sekitar pemain |
 | Keluar Game | Menu jeda: **Simpan & ke Menu Awal** (kembali ke layar login) atau **Keluar Game** (simpan, matikan suara & server lokal, tutup tab). Suara otomatis berhenti saat tab ditutup/diminimalkan |
-| Lalu lintas udara | Pesawat lepas landas → memutar di atas kota → mendarat → taksi kembali; pesawat jelajah, helikopter, balon udara |
 | Grafis realistis | Pilihan suasana **Senja / Siang / Malam**, bayangan matahari, pantulan cat clearcoat, bloom cahaya, blur kecepatan, pegunungan di cakrawala |
 | 4 mode balap | **Sirkuit** (multi-putaran), **Sprint** (A→B), **Drift** (skor + pengali rantai), **Drag** (transmisi manual, start & oper gigi sempurna) |
-| 14 event, 4 tier | Termasuk **Sprint Terowongan Kabut** dan **Drag Landasan Pacu**. Event baru terbuka dengan **REP**; Grand Final butuh 2500 REP |
+| Event 4 tier | Sprint, sirkuit, drift, dan drag di jalan-jalan Malang. Event baru terbuka dengan **REP** |
 | AI lawan | Mengikuti lintasan, mengerem sebelum tikungan, pindah lajur, pakai nitro, *rubber band* ringan |
 | Jalur balap tertutup | Cabang jalan yang tidak dipakai otomatis diblokir barikade |
 | 9 mobil orisinal | Kelas D → S (Kogane Pixel, Vespera GT-1, … Nebula X-9), beli di **Dealer**, jual kembali |
@@ -72,7 +66,7 @@ Menu **Pengaturan → Waktu / Suasana** (Senja, Siang, Malam) dan **Kualitas Gra
 - Ingin menambah lagu? Pakai hanya musik gratis/bebas royalti (Pixabay Music, Free Music Archive CC, Incompetech CC BY, YouTube Audio Library). Lihat `music/BACA-SAYA.txt`.
 - **Catatan merek:** papan nama "ASUS Store/Service Center" dan nama mall ditulis dengan huruf biasa (bukan file logo resmi) atas permintaan, dan bisa diganti di `LANDMARKS` dalam `js/config.js`. "ASUS" dan nama mall asli adalah merek dagang pemiliknya — jika game dipublikasikan atau dijual, minta izin dulu atau ganti dengan nama karangan.
 - Semua nama mobil, merek mobil, karakter, dan event adalah karangan. Model mobil, gedung, dan tekstur dibuat secara prosedural oleh kode.
-- Pustaka pihak ketiga: **Three.js r128** (lisensi MIT) dari CDN cdnjs + modul efek Three.js (MIT) dari jsDelivr; font **Orbitron** & **Rajdhani** (SIL Open Font License) dari Google Fonts.
+- Pustaka pihak ketiga: **Three.js r128** (lisensi MIT) + modul efek Three.js (MIT), tersimpan di `js/pustaka/`; font **Orbitron** & **Rajdhani** (SIL Open Font License), tersimpan di `css/huruf/`.
 
 ## Struktur folder
 
@@ -85,9 +79,9 @@ neon-rush/
 ├─ js/data.js               mobil, part, gaya, event, hadiah (ubah di sini untuk balancing)
 ├─ js/db.js                 penyimpanan: Google Sheets / localStorage
 ├─ js/audio.js              musik prosedural & efek suara
-├─ js/world.js              pembuat kota, suasana waktu, langit, tabrakan, barikade, penanda event
-├─ js/airport.js            jalan lintas, terowongan, bukit, bandara, pesawat/heli/balon
-├─ js/landmarks.js          Asus Store, Service Center, Mall, Stasiun + rel & kereta
+├─ js/world.js               suasana waktu, langit, tabrakan, barikade, penanda event
+├─ js/world-malang.js, malang-*.js   Kota Malang (jalan, bangunan, kawasan rinci, pemuatan bertahap)
+├─ js/pustaka/              Three.js + modul efek (disimpan lokal)
 ├─ js/post.js               efek pasca-proses (bloom, blur kecepatan, grading warna)
 ├─ js/car.js                model mobil 3D & fisika
 ├─ js/traffic.js            lalu lintas, partikel asap/percikan, tabrakan antar-mobil
@@ -106,5 +100,5 @@ neon-rush/
 
 - **Uang awal**: `START_MONEY` di `js/config.js`.
 - **Tambah mobil**: salin satu objek di `DATA.CARS` (`js/data.js`), ubah `id`, nama, statistik, dan `shape` (bentuk bodi).
-- **Tambah event**: tambahkan ke `DATA.EVENTS`; `route` adalah daftar simpang `[i, j]` (0–8) yang harus segaris.
+- **Tambah event**: lihat daftar event di `js/world-malang.js`.
 - **Kesulitan AI**: ubah `skill` dan `up` per tier di `DATA.TIER`.

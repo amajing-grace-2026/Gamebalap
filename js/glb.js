@@ -1,5 +1,5 @@
 /* =========================================================================
-   GLB: pemuat model Blender (.glb) bersama untuk landmark Kota Malang & Neopolis.
+   GLB: pemuat model Blender (.glb) bersama untuk landmark Kota Malang.
    Muat sekali (cache), salin per pemakaian, warnai sesuai siang/malam.
    Bila model gagal dimuat, bagian buatan kode tetap dipakai (tidak ada yang hilang).
    ========================================================================= */

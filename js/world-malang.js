@@ -3,46 +3,51 @@
    + ketinggian SRTM (Mapzen/AWS Terrain Tiles). Data dibuat oleh preview/malang-tools
    (build_map.py) → js/malang-paket.js (window.MALANG, dikemas alat-malang/kemas.js).
    Sumbu: x = timur, z = selatan (utara = -z), y = meter di atas Jl. Langsep (447 m dpl).
-   Modul ini aktif hanya saat pengaturan "Peta" = Kota Malang; ia menimpa fungsi World,
-   Traffic, Airport, Landmarks & TrafficLights milik kota Neopolis.
+   Mengisi fungsi World (tinggi tanah, tabrakan, garasi), Traffic, daftar tempat & event balap.
    ========================================================================= */
+// tempat penting di peta & GPS (diisi MalangWorld.pasang)
+const Landmarks = { pois: [] };
+
 const MalangWorld = {
   active: false,
   CELL: 32,
 
-  install() {
+  // Penyiapan data kota, dicicil: tiap `yield` = titik jeda, supaya layar awal tetap mulus (lihat Game.siapkanKota)
+  *pasang() {
     const D = window.MALANG;
-    if (!D) return false;
+    if (!D) throw new Error('Data kota gagal dimuat');
     this.D = D;
     this.active = true;
-    this._useReal();
+    this._useReal(); yield;
     Nyata.Cyber.prep(this); // kawasan rinci depan Cyber Mall
-    Nyata.Dieng.prep(this); // Jl. Terusan Dieng, simpang, Jl. Raya Dieng
-    Nyata.Langsep.prep(this); // Jl. Raya Langsep
-    Nyata.Ijen.prep(this); // bulevar Jl. Besar Ijen
-    Nyata.Balapan.prep(this); // Simpang Balapan
-    Nyata.Kawi.prep(this); // Jl. Kawi Atas & Jl. Kawi
-    this._prepTerrain();
-    this._prepRoads();
-    this._customIjen();
-    if (Nyata.Cyber.on) { this.clears = (this.clears || []).concat(Nyata.Cyber.clears); this.extraBoxes = (this.extraBoxes || []).concat(Nyata.Cyber.boxes(), Nyata.Dieng.boxes(), Nyata.Langsep.boxes(), Nyata.Ijen.boxes(), Nyata.Balapan.boxes(), Nyata.Kawi.boxes()); }
-    this._prepAlun();
-    this._prepColliders();
-    this._prepGarage();
+    Nyata.Dieng.prep(this); yield; // Jl. Terusan Dieng, simpang, Jl. Raya Dieng
+    Nyata.Langsep.prep(this); yield; // Jl. Raya Langsep
+    Nyata.Ijen.prep(this); yield; // bulevar Jl. Besar Ijen
+    Nyata.Balapan.prep(this); yield; // Simpang Balapan
+    Nyata.Kawi.prep(this); yield; Nyata.KawiT.prep(this); yield; // Jl. Kawi Atas & Jl. Kawi
+    this._prepTerrain(); yield;
+    this._prepRoads(); yield;
+    this._customIjen(); yield;
+    if (Nyata.Cyber.on) {
+      this.clears = (this.clears || []).concat(Nyata.Cyber.clears);
+      let B = this.extraBoxes || [];
+      for (const k of ['Cyber', 'Dieng', 'Langsep', 'Ijen', 'Balapan', 'Kawi', 'KawiT']) { B = B.concat(Nyata[k].boxes()); yield; }
+      this.extraBoxes = B;
+    }
+    this._prepAlun(); yield;
+    this._prepColliders(); yield;
+    this._prepGarage(); yield;
     const self = this;
 
     // ---- World
     const baseUpdate = World.update.bind(World);
     Object.assign(World, {
-      isMalang: true,
       W: 16,
-      build(scene, renderer, quality, time) { self.build(scene, renderer, quality, time); },
       heightAt: (x, z) => self.surface(x, z).y,
       probe: (x, z, h, len, wid) => self.probe(x, z, h, len, wid),
       collide: (o) => self.collide(o),
       roadSnap: (x, z, h) => self.roadSnap(x, z, h),
       districtName: (x, z) => self.districtName(x, z),
-      inTunnel: () => false,
       garage: () => self.garageSpot,
       followSun(x, z) {
         const s = this.sun, y = self.surface(x, z).y;
@@ -55,10 +60,6 @@ const MalangWorld = {
       },
     });
 
-    // ---- modul khusus Neopolis dimatikan
-    Object.assign(Airport, { build() {}, update() {}, groundObstacles: () => [], nearestDist: () => 1e9, clearRunway() {} });
-    Object.assign(TrafficLights, { build() {}, update() {}, hasLight: () => false });
-    Object.assign(Landmarks, { build() {}, update() {}, trainDist: () => 1e9, train: null });
     Landmarks.pois = D.landmarks.map((l, i) => ({
       id: 'mlg' + i, x: l.x, z: l.z, label: l.name.replace(' (masuk gang)', ''),
       color: l.approx ? '#ffb35c' : '#4fcf92', icon: '★', above: i % 2 === 0,
@@ -70,15 +71,15 @@ const MalangWorld = {
 
     // ---- event balap dari rute usulan
     DATA.EVENTS = this._events();
-    return true;
   },
 
+  _rumah(A, i) { return [A[i] / 10, A[i + 1] / 10, A[i + 2] / 10, A[i + 3] / 10, A[i + 4] / 10, A[i + 5] / 10, A[i + 6] / 100, (i / 8 * 7 + A[i + 3]) % 6, A[i + 7]]; },
   // Denah kota ASLI (js/malang-paket.js): menggantikan rumah & pohon acak bawaan
   _useReal() {
     const D = this.D, Q = window.MALANG_REAL;
     if (!Q || D.real) return;
     const A = Q.rects, B = [];
-    for (let i = 0; i < A.length; i += 8) B.push([A[i] / 10, A[i + 1] / 10, A[i + 2] / 10, A[i + 3] / 10, A[i + 4] / 10, A[i + 5] / 10, A[i + 6] / 100, (i / 8 * 7 + A[i + 3]) % 6, A[i + 7]]);
+    for (let i = 0; i < A.length; i += 8) B.push(this._rumah(A, i));
     D.buildings = B;
     D.trees = Q.oldTrees.slice();
     D.real = Q;
@@ -212,9 +213,9 @@ const MalangWorld = {
   _prepColliders() {
     const D = this.D, C = this.CELL, B = D.buildings, n = this.nB = B.length;
     this._roundabouts();
-    const F = this.bld = new Float32Array(n * 9), kel = [], ed = [], lain = [];
+    const nJ = D.real ? D.real.nJauh : 0, F = this.bld = new Float32Array((n + nJ) * 9), kel = [], ed = [], lain = [];
     B.forEach((b, i) => { for (let e = 0; e < 9; e++) F[i * 9 + e] = b[e] || 0; });
-    this._keep = new Uint8Array(n); // 0 = belum diperiksa, 1 = dipakai, 2 = dibuang (menutupi jalan)
+    this._keep = new Uint8Array(n + nJ); // 0 = belum diperiksa, 1 = dipakai, 2 = dibuang (menutupi jalan)
     D.buildings = null;
     if (D.real) D.real.polys.forEach((q, k) => { if (this._cleared(q[3] / 10, q[4] / 10, 8)) { q.skip = true; return; } for (let i = 3; i < q.length; i += 2) ed.push(k, i); });
     D.landmarks.forEach((l) => l.noBox || lain.push({ x: l.x, z: l.z, hw: l.w / 2, hd: l.d / 2, c: Math.cos(l.rot), s: Math.sin(l.rot) }));
@@ -239,11 +240,27 @@ const MalangWorld = {
       const k = a * nz + b; let L = cache.get(k); if (L) return L;
       if (cache.size > 500) cache.clear();
       L = []; for (let e = st[k]; e < st[k + 1]; e++) { const q = isi[e]; if (q < n) { if (this.keepB(q)) L.push(this._kotak(q)); } else L.push(q < n + nE ? sisi(q - n) : lain[q - n - nE]); }
+      const J = this._jauh && this._jauh.get(i * 100003 + j); if (J) for (const q of J) if (this.keepB(q)) L.push(this._kotak(q)); // bangunan yang datang belakangan
       cache.set(k, L); return L;
     };
+    this._lupaSel = () => cache.clear();
     // bangunan per petak TILE m, dipakai pembuat bentuk 3D
     const S = this.TILE, P = this.bldTile = new Map(); for (let i = 0; i < n; i++) { const k = Math.floor(F[i * 9] / S) + ',' + Math.floor(F[i * 9 + 2] / S); let L = P.get(k); if (!L) P.set(k, (L = [])); L.push(i); }
     P.forEach((L, k) => P.set(k, Uint32Array.from(L)));
+  },
+  // Bangunan di luar kawasan awal (js/malang-jauh.js) diunduh setelah game bisa dimainkan, lalu ditambahkan bertahap
+  *tambahJauh() {
+    const Q = window.MALANG_REAL, A = Q.buka(Q.jauh), F = this.bld, n0 = this.nB, C = this.CELL, S = this.TILE, J = new Map(), P = new Map(), masuk = (M, k, i) => { let L = M.get(k); if (!L) M.set(k, (L = [])); L.push(i); };
+    Q.jauh = null; yield;
+    for (let i = 0; i < A.length; i += 8) {
+      const k = n0 + i / 8, b = this._rumah(A, i); F.set(b, k * 9);
+      const r = Math.hypot(b[3], b[4]) / 2 + 1, a1 = Math.floor((b[0] + r) / C), b1 = Math.floor((b[2] + r) / C);
+      for (let a = Math.floor((b[0] - r) / C); a <= a1; a++) for (let c = Math.floor((b[2] - r) / C); c <= b1; c++) masuk(J, a * 100003 + c, k);
+      masuk(P, Math.floor(b[0] / S) + ',' + Math.floor(b[2] / S), k);
+      if (i % 4000 === 0) yield;
+    }
+    this._jauh = J; this._lupaSel();
+    for (const [k, L] of P) { this._isiPetak.forEach((f) => f(L, k)); yield; }
   },
   _kotak(i) { const F = this.bld, o = i * 9; return { x: F[o], z: F[o + 2], hw: F[o + 3] / 2, hd: F[o + 4] / 2, c: Math.cos(F[o + 6]), s: Math.sin(F[o + 6]) }; },
   // bangunan yang menutupi jalan / area rinci tidak dipakai; diperiksa saat pertama kali dibutuhkan
@@ -569,7 +586,7 @@ const MalangWorld = {
   },
 
   // ------------------------------------------------------------------ bangun adegan
-  build(scene, renderer, quality, time) {
+  *bangun(scene, renderer, quality, time) {
     const T = World._atmosphere(scene, renderer, quality, time);
     const D = this.D, P = D.pts;
     const night = World.timeKey === 'night', dusk = World.timeKey === 'dusk';
@@ -579,6 +596,7 @@ const MalangWorld = {
     this._mulaiMuat();
     this.shadows = shadows;
 
+    yield;
     // ---- medan
     {
       const TT = this.T, S = this.TILE;
@@ -608,6 +626,7 @@ const MalangWorld = {
       I.forEach(([a, i0, i1]) => J.forEach(([b, j0, j1]) => this._petak(a * S + 1, b * S + 1).jobs.push(() => petak(i0, i1, j0, j1))));
     }
 
+    yield;
     // ---- aspal (tekstur dengan marka tepi & tengah)
     const wet = (m) => { if (T.wet) { m.roughness = 0.55; m.metalness = 0.1; m.envMap = World.envMap; m.envMapIntensity = 0.55; } return m; };
     const tint = new THREE.Color(night ? 0x9a9aa6 : 0xffffff), asph = wet(Nyata.asphalt(true, tint)), asph0 = wet(Nyata.asphalt(false, tint));
@@ -644,6 +663,7 @@ const MalangWorld = {
     };
     mesh(rp, ri, asph, ru);
     mesh(sp, si, Nyata.asphalt(false, new THREE.Color(0.86 * dark, 0.82 * dark, 0.76 * dark)));
+    yield;
     // ---- trotoar di kiri-kanan jalan utama (terputus di persimpangan)
     {
       const SW = this.SW, wp = [], wu = [], wi = [];
@@ -698,6 +718,7 @@ const MalangWorld = {
       });
       mesh(wp, wi, Nyata.walk(dark), wu);
     }
+    yield;
     // tambalan aspal di persimpangan
     {
       const cnt = new Map(), wOf = new Map();
@@ -708,6 +729,7 @@ const MalangWorld = {
         (k, m) => { const p = P[jn[k]], r = wOf.get(jn[k]) / 2 + 0.6; m.makeScale(r, 1, r).setPosition(p[0], p[1] + 0.085, p[2]); },
         { receive: shadows });
     }
+    yield;
     // jalan kampung / jalan lain
     {
       const km = Nyata.asphalt(false, tint.clone().multiplyScalar(1.12)), S = this.TILE, cells = new Map(); km.polygonOffset = true; km.polygonOffsetFactor = -1; // jalan kampung: tanpa marka
@@ -728,6 +750,7 @@ const MalangWorld = {
       cells.forEach((L) => { const A = Int32Array.from(L.a); this._petak(L.x, L.z).jobs.push(() => buat(A)); });
     }
 
+    yield;
     // ---- rumah & gedung (instanced, jendela menyala di malam/senja)
     {
       const F = this.bld;
@@ -769,21 +792,26 @@ const MalangWorld = {
       // atap genteng limasan untuk rumah (≤ 10 m); gedung tinggi tetap beratap datar
       const rumah = (k) => { const b = k * 9, h = F[b + 5]; return D.real ? h <= 8 && F[b + 3] * F[b + 4] < 420 && (!F[b + 8] || h < 5) : h <= 10; };
       const rg = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4).translate(0, 0.5, 0);
-      const TILE = [0xffe4d4, 0xe0c0b0, 0xffd8c0, 0xb8a49a, 0xf0c8b4, 0x9c9ea2].map(lin), gt = Nyata.tex('genteng').clone(); gt.repeat.set(20, 3); gt.needsUpdate = true;
+      const TILE = [0xffe4d4, 0xe0c0b0, 0xffd8c0, 0xb8a49a, 0xf0c8b4, 0x9c9ea2].map(lin), gt = Nyata.klon('genteng', 'atap', 20, 3);
       const rm = new THREE.MeshStandardMaterial({ map: gt, roughness: 0.9, flatShading: true, color: new THREE.Color(dark, dark, dark) });
       const atap = (k, m, c) => {
         const b = k * 9, w = F[b + 3], d = F[b + 4], rh = U.clamp(Math.min(w, d) * 0.32, 1.4, 3.6);
         q.setFromAxisAngle(Y, F[b + 6]); s.set(w * 1.12, rh, d * 1.12); p.set(F[b], F[b + 1] + F[b + 5], F[b + 2]);
         m.compose(p, q, s); c.copy(TILE[(k * 7 + F[b + 7]) % TILE.length]);
       };
-      this.bldTile.forEach((L, key) => { const [i, j] = key.split(',').map(Number); this._petak((i + 0.5) * this.TILE, (j + 0.5) * this.TILE).jobs.push(
+      // dipakai lagi oleh tambahJauh; petak yang sudah jadi dibuka kembali supaya pekerjaan barunya ikut dikerjakan
+      const petakDi = (key) => { const [i, j] = key.split(',').map(Number), s = this._petak((i + 0.5) * this.TILE, (j + 0.5) * this.TILE); s.jadi = false; return s.jobs; };
+      this._petakDi = petakDi;
+      this._isiPetak = [(L, key) => { petakDi(key).push(
         (sec) => { let n = 0; for (let e = 0; e < L.length; e++) if (this.keepB(L[e])) n++; const K = (sec.data.K = new Uint32Array(n)); n = 0; for (let e = 0; e < L.length; e++) if (this._keep[L[e]] === 1) K[n++] = L[e]; },
         (sec) => this._inst(geo, D.real ? side : [side, roof], sec.data.K, dinding, { color: true, cast: shadows, receive: shadows }),
-        (sec) => this._inst(rg, rm, sec.data.K.filter(rumah), atap, { color: true, cast: shadows })); });
+        (sec) => this._inst(rg, rm, sec.data.K.filter(rumah), atap, { color: true, cast: shadows })); }];
       World.buildingMats = [side];
       if (D.real) this._realCity(scene, { F, geo, side, roof, dark, night, dusk, shadows, quality, lin, HOUSE });
+      this.bldTile.forEach((L, key) => this._isiPetak.forEach((f) => f(L, key)));
     }
 
+    yield;
     // ---- pohon
     {
       const Tr = D.trees.filter((t) => !this._cleared(t[0], t[2], 0)), palms = Tr.filter((t) => t[3]), rest = Tr.filter((t) => !t[3]);
@@ -791,23 +819,27 @@ const MalangWorld = {
       if (palms.length) Nyata.palms(this, scene, palms, dark, shadows);
     }
 
+    yield;
     // ---- lampu jalan di jalan utama (+ genangan cahaya saat senja/malam)
     this._streetLights(scene, T, night, dusk);
-    Nyata.wires(this, scene, dark, shadows);
-    Nyata.Cyber.build(this, scene, dark, shadows, night);
-    Nyata.Dieng.build(this, scene, dark, shadows, night, tint);
-    Nyata.Langsep.build(this, scene, dark, shadows, night, tint);
-    Nyata.Ijen.build(this, scene, dark, shadows, night, tint); Nyata.Balapan.build(this, scene, dark, shadows, night, tint); Nyata.Kawi.build(this, scene, dark, shadows, night, tint);
+    Nyata.wires(this, scene, dark, shadows); yield;
+    Nyata.Cyber.build(this, scene, dark, shadows, night); yield;
+    Nyata.Dieng.build(this, scene, dark, shadows, night, tint); yield;
+    Nyata.Langsep.build(this, scene, dark, shadows, night, tint); yield;
+    Nyata.Ijen.build(this, scene, dark, shadows, night, tint); yield; Nyata.Balapan.build(this, scene, dark, shadows, night, tint); yield; Nyata.Kawi.build(this, scene, dark, shadows, night, tint); yield; Nyata.KawiT.build(this, scene, dark, shadows, night, tint); yield;
 
+    yield;
     // ---- landmark (sementara kotak + papan nama; detail menyusul dari foto)
     this._landmarks(scene, T, night, dark, shadows);
 
+    yield;
     // ---- tugu hijau (bundaran Jl. Bandung) & taman Simpang Balapan & Ijen Computer (dari foto)
     if (this.tugu) this._dekat(this.tugu.x, this.tugu.z, 480, () => this._tuguBalapan(scene, dark, shadows, night));
     if (this.balapan && !Nyata.Balapan.on) this._dekat(this.balapan.x, this.balapan.z, 480, () => this._tamanBalapan(scene, dark, shadows, night));
     if (this.ijen) this._dekat(this.ijen.ic.x, this.ijen.ic.z, 480, () => this._ijenComputer(scene, dark, shadows, night));
     this._dekat(this.ALUN.x, this.ALUN.z, 560, () => this._alunAlun(scene, dark, shadows, night));
 
+    yield;
     // ---- batas peta
     const Bn = this.bounds;
     World.addWall(Bn.x0 - 5, Bn.z0 - 5, Bn.x1 + 5, Bn.z0 + 40);
@@ -825,9 +857,11 @@ const MalangWorld = {
     if (World.far < 2500) this.mount.scale.setScalar((World.far * 0.94) / 2500); // kualitas Rendah: masuk ke dalam camera.far
     scene.fog = new THREE.Fog(T.fog, 100, 300);
     if (World.T.beams && quality !== 'low') { this.lampuKota = new THREE.PointLight(0xffe2b0, 0, 60, 2); this._tl = null; scene.add(this.lampuKota); }
+    yield;
     this._collectMarks(scene);
     this.setView(Game.settings.view);
     if (quality === 'low') this._cheapMats();
+    yield;
     this._mapCanvas();
   },
 
@@ -867,7 +901,7 @@ const MalangWorld = {
       const q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
       const wg = geo.clone(); wg.setIndex(geo.userData.walls); // tanpa atap: tersembunyi di dalam gedung
       const muka = (k, m) => { const b = k * 9; q.setFromAxisAngle(Y, F[b + 6]); s.set(F[b + 3] + 0.24, 3.5, F[b + 4] + 0.24); p.set(F[b], F[b + 1] - 0.2, F[b + 2]); m.compose(p, q, s); };
-      this.bldTile.forEach((L, key) => { if (!L.some(toko)) return; const [i, j] = key.split(',').map(Number); this._petak((i + 0.5) * this.TILE, (j + 0.5) * this.TILE).jobs.push((sec) => this._inst(wg, sm, sec.data.K.filter(toko), muka, { receive: shadows, max: 600 })); });
+      this._isiPetak.push((L, key) => { if (L.some(toko)) this._petakDi(key).push((sec) => this._inst(wg, sm, sec.data.K.filter(toko), muka, { receive: shadows, max: 600 })); });
     }
     const pm = new THREE.MeshStandardMaterial({ map: side.map, emissiveMap: side.emissiveMap, emissive: 0xffffff, emissiveIntensity: side.emissiveIntensity, roughness: 0.85, color: side.color, vertexColors: true, side: THREE.DoubleSide });
     const rm = roof.clone(); rm.side = THREE.DoubleSide;
@@ -1678,11 +1712,3 @@ const MalangTraffic = {
   },
 };
 
-// pilihan peta dibaca sebelum game dimulai (?map=malang di URL juga bisa)
-MalangWorld.wanted = (() => {
-  try {
-    const q = new URLSearchParams(location.search).get('map');
-    if (q) return q === 'malang';
-    return (JSON.parse(localStorage.getItem('nr_settings') || '{}').map || 'neopolis') === 'malang';
-  } catch (e) { return false; }
-})();

@@ -63,7 +63,7 @@ const Input = {
 const Game = {
   state: 'boot',
   paused: false,
-  settings: { music: 0.6, sfx: 0.8, quality: 'medium', trans: 'auto', cam: 0, traffic: true, fps: false, time: 'dusk', map: 'neopolis' },
+  settings: { music: 0.6, sfx: 0.8, quality: 'medium', trans: 'auto', cam: 0, traffic: true, fps: false, time: 'day' },
   markers: [],
   gps: null,
   fps: 60,
@@ -77,7 +77,7 @@ const Game = {
     try {
       r = new THREE.WebGLRenderer({ canvas, antialias: q !== 'low', powerPreference: 'high-performance' });
     } catch (e) {
-      document.getElementById('loadtxt').textContent = 'Browser ini tidak mendukung WebGL. Coba Chrome/Edge/Firefox terbaru.';
+      document.getElementById('au-msg').textContent = 'Browser ini tidak mendukung WebGL. Coba Chrome/Edge/Firefox terbaru.';
       return;
     }
     this.renderer = r;
@@ -92,58 +92,88 @@ const Game = {
     this.camState = { h: 0, pos: new THREE.Vector3() };
     addEventListener('resize', () => this.resize());
 
+    // TAHAP 1: layar awal. Hanya panggung mobil; kota menyusul di belakang layar (siapkanKota)
     DB.init();
-    CarFactory.loadCustomModels(); // model .glb buatan sendiri (jika ada di config)
-    // peta Kota Malang (data OpenStreetMap) bila dipilih di Pengaturan
-    this.malang = typeof MalangWorld !== 'undefined' && MalangWorld.wanted && MalangWorld.install();
-    if (this.malang && !/"time"/.test(localStorage.getItem('nr_settings') || '')) this.settings.time = 'day'; // Malang paling mirip aslinya di siang hari
-    UI.loading(0.15, this.malang ? 'Membangun Kota Malang…' : 'Membangun kota Neopolis…');
-    (this.malang ? (f) => Nyata.preload(() => setTimeout(f, 30)) : (f) => setTimeout(f, 30))(() => {
-      World.build(this.scene, r, q, this.settings.time);
-      r.toneMappingExposure = World.T.exposure;
-      // Rendah: jarak pandang ±900 m (kabut, langit & pegunungan sudah disesuaikan World)
-      this.camera.far = World.far || 6000;
-      this.camera.updateProjectionMatrix();
-      UI.loading(0.45, this.malang ? 'Menanam pohon & menyalakan lampu jalan…' : 'Menggali terowongan & membangun bandara…');
-      setTimeout(() => {
-        Airport.build(this.scene, World.T, q);
-        Landmarks.build(this.scene, World.T, q);
-        TrafficLights.build(this.scene);
-        // Rendah: tanpa filter anisotropik (Tex.make memasang 4 secara bawaan)
-        if (q === 'low') {
-          this.scene.traverse((o) => {
-            if (!o.material) return;
-            (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => ['map', 'emissiveMap', 'alphaMap'].forEach((k) => {
-              const t = m[k];
-              if (t && t.anisotropy !== 1) { t.anisotropy = 1; if (t.image && t.image.width) t.needsUpdate = true; }
-            }));
-          });
-        }
-        UI.loading(0.8, 'Menyiapkan bengkel…');
-        FX.init(this.scene);
-        Showroom.init(r);
-        Post.init(r, this.scene, this.camera, q, World.T);
-        this.resize(); // PMREM mengubah viewport renderer → setel ulang
-        this.buildMarkers();
-        Input.init(this);
-        UI.init(this);
-        // mobil contoh di showroom saat login
-        Showroom.setCar(Object.assign(DATA.newCarEntry('hayate', '#ff2bd6'), { style: Object.assign(DATA.defaultStyle('#ff2bd6'), { glow: '#00e5ff', spoiler: 3, kit: 1, vinyl: 2, finish: 'pearl' }) }));
-        Showroom.active = false;
-        // Malang: sekitar titik mulai dibuat & digambar sekali di balik layar muat, jadi awal bermain tidak tersendat
-        this._lampuPemain();
-        if (this.malang) { const g = World.garage(); MalangWorld.siapkan(g.sx, g.sz, g.sh); }
-        UI.loading(1, 'Siap!');
-        setTimeout(() => {
-          UI.hide('loading');
-          this.state = 'auth';
-          UI.showAuth();
-          UI.hudMode('none');
-        }, 250);
-        this.last = performance.now();
-        requestAnimationFrame((t) => this.loop(t));
-      }, 30);
-    });
+    World.timeKey = 'night'; World.envMap = World._envMap(r, TIMES.night); World.timeKey = null;
+    Showroom.init(r);
+    this.resize(); // PMREM mengubah viewport renderer → setel ulang
+    Input.init(this);
+    Showroom.setCar(Object.assign(DATA.newCarEntry('hayate', '#ff2bd6'), { style: Object.assign(DATA.defaultStyle('#ff2bd6'), { glow: '#00e5ff', spoiler: 3, kit: 1, vinyl: 2, finish: 'pearl' }) }));
+    this.kota = { siap: false, p: 0 };
+    this.state = 'auth';
+    UI.init(this);
+    UI.showAuth();
+    UI.hudMode('none');
+    this.last = performance.now();
+    requestAnimationFrame((t) => { this.loop(t); document.body.classList.add('hidup'); });
+    this.siapkanKota().catch((e) => { console.error('Kota gagal disiapkan', e); this.kota.gagal = true; UI.kota(0, 'Kota gagal dimuat. Periksa internet lalu muat ulang.'); });
+  },
+
+  // jeda satu frame (tetap jalan walau tab sedang disembunyikan)
+  _jeda() { return new Promise((ok) => { let s = false; const f = () => { if (!s) { s = true; ok(); } }; requestAnimationFrame(f); setTimeout(f, 60); }); },
+  // jalankan pembuat bertahap: beberapa milidetik per frame; lebih cepat bila pemain sudah menunggu
+  async _cicilan(gen) {
+    for (;;) {
+      const t0 = performance.now(), jatah = this.state === 'tunggu' ? 40 : 7;
+      do { if (gen.next().done) return; } while (performance.now() - t0 < jatah);
+      await this._jeda();
+    }
+  },
+  _skrip(url) {
+    return new Promise((ok, no) => { const s = document.createElement('script'); s.src = url; s.async = false; s.onload = ok; s.onerror = () => no(new Error('Gagal memuat ' + url)); document.head.appendChild(s); });
+  },
+
+  // TAHAP 2: kota disiapkan sambil pemain melihat layar awal
+  async siapkanKota() {
+    const q = this.settings.quality, r = this.renderer, K = this.kota;
+    const maju = (p, t) => { K.p = p; performance.mark('kota ' + p.toFixed(2)); UI.kota(p, t); return this._jeda(); };
+    await maju(0.02, 'Mengunduh peta Malang');
+    const L = window.NR_KOTA; let n = 0;
+    const awal = ['asphalt-awal', 'plaster', 'shutter', 'bark'].concat(this.settings.time === 'day' ? ['langit-siang'] : []).map((n) => { const im = new Image(); im.src = 'textures/' + n + '.webp'; return im; }); // diunduh bersamaan dengan skripnya
+    await Promise.all(L.map((u) => this._skrip(u).then(() => { n++; maju(0.02 + 0.4 * n / L.length); })));
+    await Nyata.muat(Nyata.penting(), true); awal.length = 0;
+    const sisa = Nyata.muat(Nyata.sisanya()); // menyusul sambil kota dibangun
+    maju(0.5, 'Membangun Kota Malang');
+    await this._cicilan(MalangWorld.pasang());
+    maju(0.6);
+    await this._cicilan(MalangWorld.bangun(this.scene, r, q, this.settings.time));
+    // Rendah: jarak pandang ±900 m (kabut, langit & pegunungan sudah disesuaikan World)
+    this.camera.far = World.far || 6000;
+    this.camera.updateProjectionMatrix();
+    // Rendah: tanpa filter anisotropik (Tex.make memasang 4 secara bawaan)
+    if (q === 'low') {
+      this.scene.traverse((o) => {
+        if (!o.material) return;
+        (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => ['map', 'emissiveMap', 'alphaMap'].forEach((k) => {
+          const t = m[k];
+          if (t && t.anisotropy !== 1) { t.anisotropy = 1; if (t.image && t.image.width) t.needsUpdate = true; }
+        }));
+      });
+    }
+    await maju(0.75, 'Menata jalan & gedung');
+    FX.init(this.scene);
+    Post.init(r, this.scene, this.camera, q, World.T);
+    this.resize();
+    this.buildMarkers();
+    this._lampuPemain();
+    await this._jeda();
+    const g = World.garage();
+    await this._cicilan(MalangWorld.siapkan(g.sx, g.sz, g.sh));
+    // mobil pemain & mobil lalu lintas ikut disusun shadernya
+    const contoh = [CarFactory.build(DATA.defaultCarEntry(), {}), CarFactory.build(DATA.newCarEntry('rondo', '#9aa3ad'), { lite: true })];
+    contoh.forEach((m) => { m.position.set(g.sx, World.heightAt(g.sx, g.sz), g.sz); this.scene.add(m); });
+    maju(0.85, 'Menyalakan lampu kota');
+    await MalangWorld.susunShader(() => this._jeda());
+    contoh.forEach((m) => this.scene.remove(m)); this._contoh = contoh; // disimpan supaya shadernya tidak dibuang
+    this.resize();
+    performance.mark('kota siap'); K.siap = true; UI.kota(1, 'Kota Malang siap');
+    if (K.lanjut) { const f = K.lanjut; K.lanjut = null; f(); }
+    await sisa;
+    await this._skrip(window.NR_JAUH); // bangunan di luar kawasan awal
+    await this._cicilan(MalangWorld.tambahJauh());
+    await CarFactory.loadCustomModels(); // model .glb mobil (besar): paling akhir
+    const sw = navigator.serviceWorker && navigator.serviceWorker.controller; // simpan semua yang terpakai untuk kunjungan berikutnya
+    if (sw) sw.postMessage({ simpan: performance.getEntriesByType('resource').map((e) => e.name.split('#')[0]).filter((u) => u.startsWith(location.origin)) });
   },
 
   resize() {
@@ -170,20 +200,34 @@ const Game = {
     UI.hide('auth');
     if (!DB.data.cars.length) {
       this.state = 'starter';
-      Showroom.active = true;
       Showroom.setShift(0.1);
       UI.showStarter();
     } else {
-      UI.toast('Selamat datang kembali, ' + DB.user + '!', 'good');
-      this.enterRoam(true);
+      UI.toast('Selamat datang, ' + DB.user + '!', 'good');
+      this.masukKota();
     }
+  },
+  // masuk ke jalan; bila kota belum selesai disiapkan, mobil tetap tampil sambil menunggu
+  masukKota() {
+    if (!this.kota.siap) {
+      this.state = 'tunggu';
+      Showroom.setShift(0);
+      UI.hide('starter');
+      UI.kotaTunggu(true);
+      this.kota.lanjut = () => this.masukKota();
+      return;
+    }
+    UI.kotaTunggu(false);
+    this.enterRoam(true);
+    this.tahan = 1.6; // mobil & kota sudah terlihat, tapi mobil ditahan sebentar sebelum boleh jalan
+    this.player.frozen = true;
+    UI.countdown('SIAP');
   },
   logout() {
     DB.save(true);
     this.leaveWorld();
     DB.logout();
     this.state = 'auth';
-    Showroom.active = false;
     UI.hudMode('none');
     UI.showAuth();
     UI.authMsg('Progres tersimpan. Sampai jumpa!', 'ok');
@@ -411,7 +455,7 @@ const Game = {
     if (mode === 2) {
       const sh = p.model.shape;
       const y = gy + sh.clear + sh.hgt + sh.cabH * 0.75;
-      const ahead = World.isMalang ? World.heightAt(p.x + Math.sin(p.h) * 30, p.z + Math.cos(p.h) * 30) - gy : 0;
+      const ahead = World.heightAt(p.x + Math.sin(p.h) * 30, p.z + Math.cos(p.h) * 30) - gy;
       cam.position.set(p.x + Math.sin(p.h) * 0.3, y, p.z + Math.cos(p.h) * 0.3);
       cam.lookAt(p.x + Math.sin(p.h) * 30, y - 0.6 + ahead, p.z + Math.cos(p.h) * 30);
     } else {
@@ -422,7 +466,7 @@ const Game = {
       cam.position.x += (tx - cam.position.x) * k;
       cam.position.z += (tz - cam.position.z) * k;
       let ty = gy + h;
-      if (World.isMalang) ty = Math.max(ty, World.heightAt(cam.position.x, cam.position.z) + 1.2);
+      ty = Math.max(ty, World.heightAt(cam.position.x, cam.position.z) + 1.2);
       cam.position.y += (ty - cam.position.y) * k;
       // jangan menembus gedung
       const o = { x: cam.position.x, z: cam.position.z, vx: 0, vz: 0, radius: 0.6 };
@@ -443,6 +487,10 @@ const Game = {
   // ------------------------------------------------------------ simulasi
   step(dt) {
     const p = this.player;
+    if (this.tahan > 0) {
+      this.tahan -= dt;
+      if (this.state === 'race') this.tahan = 0; else if (this.tahan <= 0) { p.frozen = false; UI.countdown('JALAN!'); } else p.frozen = true;
+    }
     const racing = this.state === 'race' && Race.active;
     const cars = racing ? Race.cars : [p];
     // input pemain
@@ -459,10 +507,7 @@ const Game = {
     const n = Math.max(1, Math.ceil(dt / 0.0125));
     const h = dt / n;
     let hitMax = 0;
-    const planes = Airport.groundObstacles();
     for (let k = 0; k < n; k++) {
-      // pesawat yang sedang di darat = rintangan berat
-      for (const o of planes) for (const v of cars) { const hv = collideCars(v, o, true); if (v === p) hitMax = Math.max(hitMax, hv); }
       for (const v of cars) {
         v.update(h);
         const hit = v.collideWorld();
@@ -524,13 +569,9 @@ const Game = {
     const hl = this.headLight;
     const py = p.gy || 0;
     hl.position.set(p.x + Math.sin(p.h) * 1.8, py + 1.0, p.z + Math.cos(p.h) * 1.8);
-    hl.target.position.set(p.x + Math.sin(p.h) * 20, World.isMalang ? World.heightAt(p.x + Math.sin(p.h) * 20, p.z + Math.cos(p.h) * 20) : 0, p.z + Math.cos(p.h) * 20);
+    hl.target.position.set(p.x + Math.sin(p.h) * 20, World.heightAt(p.x + Math.sin(p.h) * 20, p.z + Math.cos(p.h) * 20), p.z + Math.cos(p.h) * 20);
     this.glowLight.position.set(p.x, py + 0.4, p.z);
     World.followSun(p.x, p.z);
-    // suara pesawat yang lewat
-    const jet = Math.pow(U.clamp(1 - Airport.nearestDist(p.x, p.z) / 650, 0, 1), 2);
-    const rail = Math.pow(U.clamp(1 - Landmarks.trainDist(p.x, p.z) / 220, 0, 1), 2) * 0.8;
-    AudioSys.setJet(Math.max(jet, rail));
     // penanda event
     if (this.state === 'roam') this.checkMarkers(dt);
   },
@@ -553,7 +594,7 @@ const Game = {
         const locked = DB.data.rep < near.ev.req;
         UI.prompt(`<b style="color:${ti.color}">${ti.icon} ${near.ev.name}</b>${locked ? '<span class="lock">🔒 Butuh ' + near.ev.req + ' REP</span>' : `Tekan ${kbd} untuk lihat event`}`);
       } else {
-        UI.prompt(`<b style="color:#4dd9ff">GARASI ${World.isMalang ? 'MALANG' : 'NEOPOLIS'}</b>Tekan ${kbd} untuk masuk (tuning, dealer, cat)`);
+        UI.prompt(`<b style="color:#4dd9ff">GARASI MALANG</b>Tekan ${kbd} untuk masuk (tuning, dealer, cat)`);
       }
       if (this.gps && ((near.ev && near.ev.id === this.gps) || (!near.ev && this.gps === 'garage'))) this.gps = null;
     } else UI.prompt('');
@@ -622,20 +663,22 @@ const Game = {
       } else {
         AudioSys.silence();
       }
-      if (!this.paused) { Airport.update(dt, this.time); Landmarks.update(dt, this.time, this.player.x, this.player.z); TrafficLights.update(dt); }
       World.update(dt, this.time, this.camera);
       UI.updateHUD(dt);
+      this.renderer.toneMappingExposure = World.T.exposure;
       Post.render(this.scene, this.camera, dt, this.paused ? 0 : this.player.speed, this.player.nitroOn && !this.paused);
     } else {
-      Showroom.active = this.state !== 'boot';
+      Showroom.active = true;
       Showroom.update(dt);
+      if (this.kota.siap) MalangWorld._tileTick(dt, this.camera); // selama di menu / garasi, sisa kota terus dicicil
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      this.renderer.toneMappingExposure = 1.15;
       this.renderer.render(Showroom.scene, Showroom.camera);
     }
   },
 };
 
-window.addEventListener('load', () => Game.init());
+Game.init(); // skrip ini dimuat paling akhir (defer): semua modul layar awal sudah ada
 window.addEventListener('beforeunload', () => { if (DB.data && !DB.isGuest) DB.save(true); });
 // tab ditutup → hentikan semua suara; tab disembunyikan → jeda suara & permainan
 window.addEventListener('pagehide', () => AudioSys.shutdown());

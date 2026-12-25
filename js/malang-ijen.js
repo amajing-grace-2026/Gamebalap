@@ -207,7 +207,7 @@ Nyata.Ijen = {
       t.box('so', -0.07, 0.07, 20, 22.4, -0.05, 0.1, '#d8d8d4'); t.box('so', -0.6, 0.6, 21.4, 21.55, -0.05, 0.1, '#d8d8d4'); [0.1, 0.25, 0.4].forEach((h, i) => t.box('st', -7 + i * 0.4, 7 - i * 0.4, -0.8, h - 0.4, -3.4 + i * 0.7, 0, '#b5b0a6')); }, 45); }
 
     // ===== bahan khusus + jadikan mesh per petak
-    const lt = N.tex('grass').clone(); lt.repeat.set(1 / 1.1, 1 / 1.1); lt.needsUpdate = true;
+    const lt = N.klon('grass', 'ijen', 1 / 1.1, 1 / 1.1);
     const jw = std(Object.assign({ map: N.rep('paving', 2.2), color: new THREE.Color(2.7, 2.45, 2.2).multiplyScalar(dark) }, nm('paving', 2.2, 0.6))), hj = std({ map: lt, color: new THREE.Color(4.2, 4.2, 4.2).multiplyScalar(1), roughness: 0.95 });
     [jw, hj].forEach((m) => { m.polygonOffset = true; m.polygonOffsetFactor = -1; });
     kit.mats.gr.color.multiply(new THREE.Color(0.72, 1.02, 0.8)); kit.mats.ge.color.setRGB(1.08, 1.5, 1.62);

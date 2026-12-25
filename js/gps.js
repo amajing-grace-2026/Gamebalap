@@ -1,6 +1,6 @@
 // =====================================================================================
 // GPS — rute mengikuti jaringan jalan (bukan garis lurus menembus gedung)
-// Graf jalan: Neopolis = grid simpang + jalan lintas ke bandara; Malang = ruas jalan OSM.
+// Graf jalan = ruas jalan OpenStreetMap Kota Malang.
 // Hasil: polyline rute, instruksi belokan berikutnya, sisa jarak, dan pita panah di jalan.
 // =====================================================================================
 const GPS = {
@@ -24,7 +24,7 @@ const GPS = {
     };
     // a→b; oneway: arah balik tetap boleh tapi jauh lebih "mahal" (tidak disarankan)
     const edge = (a, b, oneway) => { if (a !== b) edges.push({ a, b, oneway: !!oneway }); };
-    if (World.isMalang) {
+    {
       const D = MalangWorld.D, P = D.pts;
       // simpul digabung berdasarkan koordinat (0,5 m) agar jalan utama & jalan kecil yang berbagi titik tersambung
       const ck = (x, z) => Math.round(x * 2) + ',' + Math.round(z * 2);
@@ -39,19 +39,6 @@ const GPS = {
         const p = r.p;
         for (let k = 0; k + 5 < p.length; k += 3) edge(node(ck(p[k], p[k + 2]), p[k], p[k + 2]), node(ck(p[k + 3], p[k + 5]), p[k + 3], p[k + 5]));
       });
-    } else {
-      const N = World.N, P = World.P;
-      for (let i = 0; i <= N; i++) for (let j = 0; j <= N; j++) {
-        const a = node(i + ',' + j, i * P, j * P);
-        if (i < N) edge(a, node((i + 1) + ',' + j, (i + 1) * P, j * P));
-        if (j < N) edge(a, node(i + ',' + (j + 1), i * P, (j + 1) * P));
-      }
-      // jalan lintas (terowongan) dari tepi timur kota ke bandara
-      if (typeof Airport !== 'undefined' && Airport.CORR) {
-        const C = Airport.CORR, start = node(N + ',' + Math.round(C.z / P), N * P, C.z);
-        const mid = node('tun', (Airport.TUN.x0 + Airport.TUN.x1) / 2, C.z);
-        edge(start, mid); edge(mid, node('corr', C.x1, C.z));
-      }
     }
     edges.forEach((e) => { e.len = Math.hypot(nodes[e.b].x - nodes[e.a].x, nodes[e.b].z - nodes[e.a].z) || 0.01; });
     // indeks ruang untuk mencari ruas terdekat

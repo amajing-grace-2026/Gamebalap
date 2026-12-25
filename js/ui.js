@@ -31,22 +31,14 @@ const UI = {
     });
     this.$('au-go').addEventListener('click', () => this.doAuth());
     ['au-user', 'au-pass', 'au-pass2'].forEach((id) => this.$(id).addEventListener('keydown', (e) => { if (e.key === 'Enter') this.doAuth(); }));
-    // pilihan kota di layar awal: peta dibangun saat halaman dimuat, jadi ganti kota = muat ulang (belum login, tidak ada progres yang hilang)
-    const mapBtns = this.$('au-map').querySelectorAll('button[data-map]');
-    const curMap = World.isMalang ? 'malang' : 'neopolis';
-    mapBtns.forEach((b) => {
-      b.classList.toggle('active', b.dataset.map === curMap);
-      b.addEventListener('click', () => {
-        if (b.dataset.map === curMap) return;
-        this.g.settings.map = b.dataset.map; this.g.saveSettings();
-        mapBtns.forEach((x) => { x.disabled = true; });
-        b.querySelector('small').textContent = 'Memuat kota…';
-        location.href = location.pathname;
-      });
-    });
     this.$('au-guest').addEventListener('click', () => { AudioSys.init(); DB.guest(); this.g.onLogin(); });
     this.$('au-quit').addEventListener('click', () => { if (confirm('Keluar dari game?')) this.g.quit(); });
     try { this.$('au-user').value = localStorage.getItem('nr_lastuser') || ''; } catch (e) { /* */ }
+
+    const buka = (tab) => { this.$('auth-panel').classList.add('buka'); Showroom.setLayarAwal(true); this.$('auth-tabs').querySelector('[data-tab=' + tab + ']').click(); if (!this.isTouch) this.$('au-user').focus(); };
+    this.$('au-masuk').addEventListener('click', () => buka('login'));
+    this.$('au-daftar').addEventListener('click', () => buka('register'));
+    this.$('au-kembali').addEventListener('click', () => { this.$('auth-panel').classList.remove('buka'); Showroom.setLayarAwal(); this.authMsg(''); });
 
     // ---- starter
     this.stIdx = 0;
@@ -78,12 +70,6 @@ const UI = {
     const sm = this.$('set-music'), sf = this.$('set-sfx'), sq = this.$('set-quality'), st = this.$('set-trans'), sc = this.$('set-cam'), stf = this.$('set-traffic'), sfps = this.$('set-fps');
     const stime = this.$('set-time');
     stime.value = S.time;
-    const smap = this.$('set-map');
-    smap.value = World.isMalang ? 'malang' : 'neopolis';
-    smap.onchange = () => {
-      S.map = smap.value; this.g.saveSettings();
-      if (confirm('Muat ulang sekarang untuk pindah peta? (Progres sudah tersimpan)')) location.href = location.pathname;
-    };
     stime.onchange = () => { S.time = stime.value; this.g.saveSettings(); if (confirm('Muat ulang sekarang agar suasana waktu berubah? (Progres sudah tersimpan)')) location.reload(); };
     sm.value = S.music; sf.value = S.sfx; sq.value = S.quality; st.value = S.trans; sc.value = S.cam; stf.checked = S.traffic; sfps.checked = S.fps;
     sm.oninput = () => { S.music = +sm.value; this.g.applySettings(); };
@@ -155,6 +141,9 @@ const UI = {
     ['touch', 'hud', 'game'].forEach((id) => this.$(id).addEventListener('contextmenu', (e) => e.preventDefault()));
     // ukuran angka dial speedo mengikuti ukuran tampil kanvas (HP: 130 px)
     addEventListener('resize', () => { this._spFont = 0; });
+    // tombol yang sempat ditekan sebelum skrip selesai dimuat (lihat index.html)
+    window.NR_SIAP = true;
+    if (window.NR_AWAL) { const b = this.$(window.NR_AWAL); if (b) b.click(); }
   },
   spFontPx() {
     if (!this._spFont) {
@@ -190,15 +179,21 @@ const UI = {
     if (type === 'music') this.setText(this.el['hud-music'], msg);
   },
   saveIndicator(on) { this.$('saving').classList.toggle('hidden', !on); },
-  loading(p, txt) {
-    this.$('loadbar').style.width = Math.round(p * 100) + '%';
-    if (txt) this.$('loadtxt').textContent = txt;
+  // kemajuan penyiapan kota: garis kecil di layar awal, atau lebih besar bila pemain sudah menunggu
+  kota(p, txt) {
+    const e = this.$('kota-muat');
+    e.querySelector('i').style.width = Math.round(p * 100) + '%';
+    if (txt) e.querySelector('span').textContent = txt;
+    e.querySelector('b').textContent = p >= 1 ? '✓' : Math.round(p * 100) + '%';
+    e.classList.toggle('siap', p >= 1);
   },
+  kotaTunggu(on) { document.body.classList.toggle('menunggu', on); if (!on) this.$('kota-muat').classList.add('hidden'); },
 
   // ------------------------------------------------------------ auth
   authMsg(m, cls) { const e = this.$('au-msg'); e.textContent = m; e.className = 'msg ' + (cls || ''); },
   showAuth() {
     this.show('auth');
+    Showroom.setLayarAwal();
     this.$('au-mode').innerHTML = DB.mode === 'sheets'
       ? 'Database: <b>Google Sheets (online)</b>'
       : 'Database: <b>Lokal (browser ini)</b> — isi <code>SHEETS_URL</code> di <code>js/config.js</code> untuk mode online.';
@@ -243,8 +238,8 @@ const UI = {
     DB.data.current = 0;
     DB.save(true);
     this.hide('starter');
-    this.toast('Selamat datang di Neopolis! Kunjungi penanda event untuk balapan.', 'good');
-    this.g.enterRoam(true);
+    this.toast('Selamat datang di Kota Malang! Kunjungi penanda event untuk balapan.', 'good');
+    this.g.masukKota();
   },
 
   statBars(st, cmp) {
@@ -420,45 +415,7 @@ const UI = {
     c.beginPath(); c.moveTo(half, half - 12); c.lineTo(half + 7, half + 9); c.lineTo(half, half + 4); c.lineTo(half - 7, half + 9); c.closePath(); c.fill();
     c.shadowBlur = 0;
   },
-  _drawRoads(c) {
-    if (World.isMalang) { MalangWorld.drawMap(c); return; }
-    const N = World.N, P = World.P, W = World.W, sz = World.size;
-    const A = Airport.AREA, R = Airport.RWY, Ap = Airport.APRON, C = Airport.CORR, TU = Airport.TUN;
-    // bandara
-    c.fillStyle = '#16261a'; c.fillRect(A.x0, A.z0, A.x1 - A.x0, A.z1 - A.z0);
-    c.fillStyle = '#4a4658'; c.fillRect(Ap.x0, Ap.z0, Ap.x1 - Ap.x0, Ap.z1 - Ap.z0);
-    Airport.TAXI.forEach((t) => c.fillRect(t.x0, t.z0, t.x1 - t.x0, t.z1 - t.z0));
-    c.fillStyle = '#5c5870'; c.fillRect(R.x0, R.z0, R.x1 - R.x0, R.z1 - R.z0);
-    c.fillStyle = '#9a96aa'; c.fillRect(R.x0 + 20, R.zc - 1.5, R.x1 - R.x0 - 40, 3);
-    c.fillStyle = '#2a2433';
-    c.fillRect(1200, 190, 240, 75); c.fillRect(1560, 140, 80, 90); c.fillRect(1680, 140, 80, 90);
-    // stasiun & rel kereta
-    const S = Landmarks.ST;
-    c.fillStyle = '#3b3557'; c.fillRect(S.plaza.x0, S.plaza.z0, S.plaza.x1 - S.plaza.x0, S.plaza.z1 - S.plaza.z0 + 2);
-    c.fillStyle = '#5a4a3a'; c.fillRect(S.bld.x0, S.bld.z0, S.bld.x1 - S.bld.x0, S.bld.z1 - S.bld.z0);
-    c.fillStyle = '#555'; c.fillRect(230, S.trackZ + 6, 340, 12);
-    c.strokeStyle = '#8a8478'; c.lineWidth = 3; c.setLineDash([6, 4]);
-    c.beginPath(); c.moveTo(-1500, S.trackZ); c.lineTo(2800, S.trackZ); c.stroke(); c.setLineDash([]);
-    // mall (lingkaran)
-    c.fillStyle = '#4a2a2a'; c.beginPath(); c.arc(452, 650, 30, 0, Math.PI * 2); c.fill();
-    // jalan kota + jalan lintas
-    c.strokeStyle = '#3b3557';
-    c.lineWidth = W;
-    c.lineCap = 'square';
-    c.beginPath();
-    for (let i = 0; i <= N; i++) {
-      c.moveTo(i * P, 0); c.lineTo(i * P, sz);
-      c.moveTo(0, i * P); c.lineTo(sz, i * P);
-    }
-    c.moveTo(sz, C.z); c.lineTo(C.x1 + 10, C.z);
-    c.stroke();
-    // terowongan (lebih gelap, bergaris)
-    c.strokeStyle = '#211c2e'; c.lineWidth = W + 6; c.lineCap = 'butt';
-    c.beginPath(); c.moveTo(TU.x0, C.z); c.lineTo(TU.x1, C.z); c.stroke();
-    c.strokeStyle = '#ffb000'; c.lineWidth = 2; c.setLineDash([10, 8]);
-    c.beginPath(); c.moveTo(TU.x0, C.z); c.lineTo(TU.x1, C.z); c.stroke();
-    c.setLineDash([]);
-  },
+  _drawRoads(c) { MalangWorld.drawMap(c); },
   _drawOverlay(c, rad) {
     const g = this.g;
     if (g.state === 'race' && Race.active) {
@@ -483,7 +440,6 @@ const UI = {
       c.fillStyle = 'rgba(200,200,220,0.6)';
       Traffic.cars.forEach((t) => { c.fillRect(t.x - 3, t.z - 3, 6, 6); });
       Landmarks.pois.forEach((p) => { c.fillStyle = p.color; c.fillRect(p.x - rad, p.z - rad, rad * 2, rad * 2); });
-      if (Landmarks.train) { c.fillStyle = '#ffd400'; c.fillRect(Landmarks.trainState.x - Landmarks.trainLen, Landmarks.ST.trackZ - 4, Landmarks.trainLen, 8); }
     }
   },
 
@@ -509,35 +465,26 @@ const UI = {
   },
   drawBigMap() {
     const cv = this.el.bigmap, c = cv.getContext('2d');
-    const mlg = World.isMalang;
-    if (mlg && cv.width !== 620) { cv.width = 620; cv.height = 900; cv.style.width = 'auto'; cv.style.maxWidth = '100%'; cv.style.maxHeight = '74vh'; }
+    if (cv.width !== 620) { cv.width = 620; cv.height = 900; cv.style.width = 'auto'; cv.style.maxWidth = '100%'; cv.style.maxHeight = '74vh'; }
     const CW = cv.width, CH = cv.height;
     // Malang: utara di atas (x = timur, z = selatan); dipangkas ke area jalan utama
-    const mb = mlg ? MalangWorld.routeBounds() : null;
-    const minX = mlg ? mb.x0 : -30, maxX = mlg ? mb.x1 : 2000, minZ = mlg ? mb.z0 : -150, maxZ = mlg ? mb.z1 : 800;
+    const mb = MalangWorld.routeBounds();
+    const minX = mb.x0, maxX = mb.x1, minZ = mb.z0, maxZ = mb.z1;
     const s = Math.min((CW - 30) / (maxX - minX), (CH - 30) / (maxZ - minZ));
     const ox = (CW - (maxX - minX) * s) / 2, oy = (CH - (maxZ - minZ) * s) / 2;
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = '#07050f'; c.fillRect(0, 0, CW, CH);
-    // Neopolis diputar 180° agar konsisten dengan minimap (arah +z ke atas)
-    const T = mlg ? (x, z) => [ox + (x - minX) * s, oy + (z - minZ) * s] : (x, z) => [ox + (maxX - x) * s, oy + (maxZ - z) * s];
+    const T = (x, z) => [ox + (x - minX) * s, oy + (z - minZ) * s];
     this._bmT = T;
-    if (mlg) c.setTransform(s, 0, 0, s, ox - minX * s, oy - minZ * s); else c.setTransform(-s, 0, 0, -s, ox + maxX * s, oy + maxZ * s);
+    c.setTransform(s, 0, 0, s, ox - minX * s, oy - minZ * s);
     this._drawRoads(c);
     if (GPS.route) GPS.draw(c, 5 / s); // rute GPS aktif (mengikuti jalan)
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.font = 'bold 13px Rajdhani, Arial'; c.fillStyle = 'rgba(255,255,255,0.55)'; c.textAlign = 'center';
-    const lb = (t, x, z) => { const q = T(x, z); c.fillText(t, q[0], q[1]); };
-    if (mlg) {
-      c.textAlign = 'left'; c.fillText('KOTA MALANG  ·  U ↑', 14, 22);
-      c.font = '11px Rajdhani, Arial'; c.fillStyle = 'rgba(255,255,255,0.4)';
-      c.fillText('Peta © OpenStreetMap contributors', 14, CH - 12);
-      c.textAlign = 'center';
-    } else {
-      lb('KOTA NEOPOLIS', 400, 830 > maxZ ? 790 : 830);
-      lb('TEROWONGAN', 1000, 440);
-      lb('BANDARA NEOPOLIS', 1580, 790);
-    }
+    c.textAlign = 'left'; c.fillText('KOTA MALANG  ·  U ↑', 14, 22);
+    c.font = '11px Rajdhani, Arial'; c.fillStyle = 'rgba(255,255,255,0.4)';
+    c.fillText('Peta © OpenStreetMap contributors', 14, CH - 12);
+    c.textAlign = 'center';
     c.setTransform(1, 0, 0, 1, 0, 0);
     const g = this.g;
     // rute GPS
@@ -575,7 +522,7 @@ const UI = {
     const p = g.player;
     if (p) {
       const q = T(p.x, p.z);
-      c.save(); c.translate(q[0], q[1]); c.rotate(World.isMalang ? -p.h : -p.h + Math.PI);
+      c.save(); c.translate(q[0], q[1]); c.rotate(-p.h);
       c.fillStyle = '#fff'; c.shadowColor = '#fff'; c.shadowBlur = 10;
       c.beginPath(); c.moveTo(0, 13); c.lineTo(8, -9); c.lineTo(0, -4); c.lineTo(-8, -9); c.closePath(); c.fill();
       c.restore();

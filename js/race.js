@@ -69,77 +69,9 @@ class Path {
   }
 }
 
-// Bangun titik lintasan dari daftar simpang, dengan tikungan dibulatkan
 function buildRoute(ev) {
-  // peta Malang: lintasan sudah berupa titik rapat di sepanjang jalan asli
-  if (ev.path) return { path: new Path(ev.path.map((p) => ({ x: p[0], z: p[1] })), ev.loop), barriers: [], nodes: [] };
-  const nodes = [];
-  let wp;
-  if (ev.points) {
-    wp = ev.points.map((p) => ({ x: p[0], z: p[1] }));
-  } else {
-    const corners = ev.route;
-    const n = corners.length;
-    const segCount = ev.loop ? n : n - 1;
-    for (let k = 0; k < segCount; k++) {
-      const a = corners[k], b = corners[(k + 1) % n];
-      const di = Math.sign(b[0] - a[0]), dj = Math.sign(b[1] - a[1]);
-      let i = a[0], j = a[1];
-      while (i !== b[0] || j !== b[1]) { nodes.push([i, j]); i += di; j += dj; }
-    }
-    if (!ev.loop) nodes.push(corners[n - 1]);
-    wp = nodes.map((nd) => World.node(nd[0], nd[1]));
-    if (ev.tail) wp = wp.concat(ev.tail.map((p) => ({ x: p[0], z: p[1] })));
-  }
-  // titik halus (tikungan dibulatkan)
-  const R = 11;
-  const pts = [];
-  const nw = wp.length;
-  for (let k = 0; k < nw; k++) {
-    const p = wp[k];
-    const hasPrev = ev.loop || k > 0, hasNext = ev.loop || k < nw - 1;
-    if (hasPrev && hasNext) {
-      const pv = wp[U.mod(k - 1, nw)], nx = wp[(k + 1) % nw];
-      const l1 = Math.hypot(p.x - pv.x, p.z - pv.z) || 1, l2 = Math.hypot(nx.x - p.x, nx.z - p.z) || 1;
-      const din = [(p.x - pv.x) / l1, (p.z - pv.z) / l1];
-      const dout = [(nx.x - p.x) / l2, (nx.z - p.z) / l2];
-      if (din[0] * dout[0] + din[1] * dout[1] < 0.999) {
-        const a = { x: p.x - din[0] * R, z: p.z - din[1] * R };
-        const b = { x: p.x + dout[0] * R, z: p.z + dout[1] * R };
-        for (let t = 0; t <= 6; t++) {
-          const u = t / 6, v = 1 - u;
-          pts.push({ x: v * v * a.x + 2 * v * u * p.x + u * u * b.x, z: v * v * a.z + 2 * v * u * p.z + u * u * b.z });
-        }
-        continue;
-      }
-    }
-    pts.push({ x: p.x, z: p.z });
-  }
-  const nn = nodes.length;
-  // barikade di cabang yang tidak dipakai
-  const H = World.W / 2;
-  const used = {};
-  const key = (i, j) => i + ',' + j;
-  for (let k = 0; k < nn; k++) {
-    const kk = key(nodes[k][0], nodes[k][1]);
-    used[kk] = used[kk] || [];
-    if (ev.loop || k > 0) { const pv = nodes[U.mod(k - 1, nn)]; used[kk].push([Math.sign(pv[0] - nodes[k][0]), Math.sign(pv[1] - nodes[k][1])]); }
-    if (ev.loop || k < nn - 1) { const nx = nodes[(k + 1) % nn]; used[kk].push([Math.sign(nx[0] - nodes[k][0]), Math.sign(nx[1] - nodes[k][1])]); }
-  }
-  const barriers = [];
-  Object.keys(used).forEach((kk) => {
-    const [i, j] = kk.split(',').map(Number);
-    const p = World.node(i, j);
-    [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach((d) => {
-      if (used[kk].some((u) => u[0] === d[0] && u[1] === d[1])) return;
-      const ni = i + d[0], nj = j + d[1];
-      if (ni < 0 || nj < 0 || ni > World.N || nj > World.N) return;
-      const cx = p.x + d[0] * (H + 0.8), cz = p.z + d[1] * (H + 0.8);
-      if (d[0] !== 0) barriers.push({ x0: cx - 0.5, x1: cx + 0.5, z0: cz - H, z1: cz + H });
-      else barriers.push({ x0: cx - H, x1: cx + H, z0: cz - 0.5, z1: cz + 0.5 });
-    });
-  });
-  return { path: new Path(pts, ev.loop), barriers, nodes };
+  // lintasan berupa titik rapat di sepanjang jalan asli
+  return { path: new Path(ev.path.map((p) => ({ x: p[0], z: p[1] })), ev.loop), barriers: [], nodes: [] };
 }
 
 /* ---------------------------- AI PEMBALAP ---------------------------- */
@@ -222,7 +154,6 @@ const Race = {
     this.path = built.path;
     this.nodes = built.nodes;
     World.setBarriers(built.barriers);
-    if (DATA.usesAirport(ev) && typeof Airport !== 'undefined') Airport.clearRunway();
     this.active = true;
     this.state = 'countdown';
     this.count = 3.99;
@@ -265,7 +196,7 @@ const Race = {
     const isDrag = ev.type === 'drag';
     const slots = [];
     if (isDrag) {
-      (World.isMalang ? [-5.1, -1.7, 1.7, 5.1] : [-7.5, -2.5, 2.5, 7.5]).forEach((lat) => slots.push({ s: this.startOffset, lat }));
+      [-5.1, -1.7, 1.7, 5.1].forEach((lat) => slots.push({ s: this.startOffset, lat }));
     } else {
       for (let row = 0; row < 2; row++) [-3.5, 3.5].forEach((lat) => slots.push({ s: this.startOffset - 5 - row * 9, lat }));
     }

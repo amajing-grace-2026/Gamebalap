@@ -231,23 +231,58 @@ Object.assign(MalangWorld, {
     const L = this._last; this._pindai(L.x, L.z);
     this._nyala = this._nyala.filter((t) => { if (t.d > r) return true; this._tampil(t); return false; });
   },
-  // dipanggil di layar muat: siapkan sekitar titik mulai + semua jenis shader, supaya awal bermain tidak tersendat
-  siapkan(x, z, h) {
-    const cam = Game.camera, y = this.surface(x, z).y;
-    cam.position.set(x - Math.sin(h) * 6.5, y + 2.6, z - Math.cos(h) * 6.5); cam.lookAt(x, y + 1, z); cam.updateMatrixWorld();
+  // Dijalankan bertahap di belakang layar awal: isi kota di DEPAN titik mulai dibuat lebih dulu. Yang di belakang
+  // kamera tetap di antrean dan menyusul (selama menu terbuka / hitungan mulai).
+  *siapkan(x, z, h) {
+    const cam = Game.camera, y = this.surface(x, z).y, fx = Math.sin(h), fz = Math.cos(h);
+    cam.position.set(x - fx * 7, y + 3, z - fz * 7); cam.lookAt(x, y + 1, z); cam.updateMatrixWorld();
     World.followSun(x, z);
-    this._last = null; this._tt = 0; this._tileTick(0, cam); this._kebut(this.viewDist + this.SIAP); this._cepat = 0;
-    const p = this._pemanas(cam); World.scene.add(p); Post.render(World.scene, cam, 0.016, 0, false); World.scene.remove(p);
+    const cx = cam.position.x, cz = cam.position.z;
+    this._last = { x: cx, z: cz, vx: 0, vz: 0 }; this._tt = 0.2; this._cepat = 0; this._pindai(cx, cz); this._lampuKota(cx, cz);
+    const depan = (a, b, c, d) => [[a, c], [a, d], [b, c], [b, d]].some(([p, q]) => (p - cx) * fx + (q - cz) * fz > 0);
+    for (const s of this._antre.filter((q) => q.d < this.viewDist && (q.d < 45 || depan(q.x0, q.x1, q.z0, q.z1)))) { while (!s.jadi) { this._langkah(s); yield; } }
+    this._pindai(cx, cz);
+    for (const t of this._nyala.filter((q) => q.d < 45 || depan(q.cx - q.hx, q.cx + q.hx, q.cz - q.hz, q.cz + q.hz))) { while (this._siapTex(t)) yield; this._tampil(t); }
+    this._pindai(cx, cz);
+    World.scene.add(this._pemanas(cam)); yield;
+  },
+  // Semua shader disusun BERSAMAAN oleh kartu grafis tanpa menahan game, baru kemudian kota digambar pertama kali.
+  async susunShader(tunggu) {
+    const r = Game.renderer, S = World.scene, cam = Game.camera, gl = r.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile');
+    r.debug.checkShaderErrors = false; // membaca status shader = menunggu shader itu selesai
+    const mulai = (scene, rt, tm) => { r.toneMapping = tm; r.setRenderTarget(rt); r.compile(scene, cam); r.setRenderTarget(null); };
+    const beres = async () => { const t = performance.now(); if (ext) while (performance.now() - t < 12000 && r.info.programs.some((p) => p.program && !p._ok && !(p._ok = gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)))) await tunggu(); };
+    // per kelompok 40 shader
+    const cicil = async (rt, tm) => {
+      const O = []; S.traverse((o) => { if (o.material) O.push(o); });
+      for (let i = 0; i < O.length;) {
+        const n0 = r.info.programs.length, k = 40;
+        mulai(Object.create(S, { traverse: { value: (f) => { while (i < O.length && r.info.programs.length - n0 < k) f(O[i++]); } }, traverseVisible: { value: (f) => S.traverseVisible(f) } }), rt, tm);
+        if (r.info.programs.length > n0) { await beres(); await tunggu(); }
+      }
+    };
+    if (Post.enabled) {
+      await cicil(Post.comp.renderTarget1, THREE.NoToneMapping);
+      const g = new THREE.PlaneGeometry(1, 1), q = new THREE.Scene(), B = Post.bloom, f = new THREE.Scene();
+      [B.materialHighPassFilter, ...B.separableBlurMaterials, B.compositeMaterial, B.materialCopy].forEach((m) => q.add(new THREE.Mesh(g, m))); f.add(new THREE.Mesh(g, Post.final.material));
+      mulai(q, Post.comp.renderTarget1, THREE.NoToneMapping); mulai(f, null, THREE.NoToneMapping);
+    } else await cicil(null, THREE.ACESFilmicToneMapping);
+    await beres();
+    this._panas.forEach((t) => { t.im.frustumCulled = true; }); this._panas.length = 0;
+    r.toneMappingExposure = World.T.exposure;
+    Post.render(S, cam, 0.016, 0, false);
+    S.remove(this._simpanan);
   },
   // segitiga mungil dengan tiap ragam bahan kawasan rinci: shadernya disusun di layar muat, bukan saat kawasan itu didatangi
   _pemanas(cam) {
     const grp = new THREE.Group(), g = new THREE.BufferGeometry(), S = (o) => new THREE.MeshStandardMaterial(o), t = Nyata.tex('plaster'), e = World.envMap, D = THREE.DoubleSide;
     ['position', 'normal', 'color'].forEach((k) => g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(9).fill(0.001), 3))); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(6), 2));
-    const satu = [S({ envMap: e, vertexColors: true }), S({ envMap: e, side: D }), S({ envMap: e, vertexColors: true, side: D }), S({ map: t, vertexColors: true, side: D }), S({ map: t, side: D }), S({ map: t, emissiveMap: t, side: D }), S({ map: t, emissiveMap: t, vertexColors: true, side: D }), S({ map: t, alphaTest: 0.35, vertexColors: true, side: D }), S({ map: t, emissiveMap: t, alphaTest: 0.4, side: D }), S({ vertexColors: true, side: D }), S({ side: D }), S({}), S({ flatShading: true }), S({ map: t, envMap: e, side: D }), new THREE.MeshBasicMaterial({ map: t }), new THREE.MeshBasicMaterial({ map: t, side: D })];
+    const satu = [S({ envMap: e, vertexColors: true }), S({ envMap: e, side: D }), S({ envMap: e, vertexColors: true, side: D }), S({ map: t, vertexColors: true, side: D }), S({ map: t, side: D }), S({ map: t, emissiveMap: t, side: D }), S({ map: t, emissiveMap: t, vertexColors: true, side: D }), S({ map: t, alphaTest: 0.35, vertexColors: true, side: D }), S({ map: t, emissiveMap: t, alphaTest: 0.4, side: D }), S({ vertexColors: true, side: D }), S({ side: D }), S({}), S({ flatShading: true }), S({ map: t, envMap: e, side: D }), new THREE.MeshBasicMaterial({ map: t }), new THREE.MeshBasicMaterial({ map: t, side: D }), new THREE.MeshBasicMaterial({})];
     if (World.quality !== 'low') { const n = Nyata.tex('stone_n'); satu.push(S({ map: t, normalMap: n, side: D }), S({ map: t, normalMap: n, vertexColors: true, side: D })); }
     const banyak = [[S({ envMap: e, side: D }), 1], [S({ envMap: e, vertexColors: true, side: D }), 0], [S({ vertexColors: true }), 0], [S({ envMap: e, vertexColors: true }), 0], [S({}), 0], [S({ flatShading: true }), 0], [S({ flatShading: true }), 1]];
     const pasang = (m) => { m.receiveShadow = this.shadows; m.castShadow = this.shadows; m.frustumCulled = false; grp.add(m); }, mr = (m) => (this._murah ? this._murah(m) : m);
     satu.forEach((m) => pasang(new THREE.Mesh(g, mr(m))));
+    [S({}), S({ envMap: e }), S({ vertexColors: true }), S({ vertexColors: true, envMap: e }), S({ map: t, envMap: e })].forEach((m) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; grp.add(q); }); // bagian mobil yang tidak menerima bayangan
     banyak.forEach(([m, c]) => { const im = new THREE.InstancedMesh(g, mr(m), 1); im.setMatrixAt(0, new THREE.Matrix4()); if (c) im.setColorAt(0, new THREE.Color(1, 1, 1)); pasang(im); });
     grp.position.copy(cam.position); this._simpanan = grp; // disimpan: bahan yang masih dipegang membuat shadernya tidak dibuang
     return grp;

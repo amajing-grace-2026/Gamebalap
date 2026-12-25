@@ -5,9 +5,9 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Neon Rush: Balap Jalanan Malam</title>
 <meta name="description" content="Game balap jalanan malam di browser: free roam, tuning, drift, drag, sirkuit dan sprint.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;900&family=Rajdhani:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css">
+<link rel="preload" as="image" href="icons/sampul.webp" media="(min-aspect-ratio: 1/1)" fetchpriority="high">
+<link rel="preload" as="image" href="icons/sampul-hp.webp" media="(max-aspect-ratio: 1/1)" fetchpriority="high">
+<link rel="stylesheet" href="css/style.css?v=6c1f136b">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#07050f">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -19,38 +19,38 @@
 <body>
 <canvas id="game"></canvas>
 
-<!-- ============ LOADING ============ -->
-<div id="loading" class="screen show center">
-  <div class="logo">NEON<span>RUSH</span></div>
-  <div class="loadbar"><i id="loadbar"></i></div>
-  <p id="loadtxt">Menyalakan lampu kota…</p>
-</div>
+<!-- gambar mobil yang langsung tampil; memudar begitu mobil 3D-nya hidup -->
+<div id="sampul"></div>
 
-<!-- ============ LOGIN / DAFTAR ============ -->
-<div id="auth" class="screen center">
+<!-- ============ LAYAR AWAL (menu di samping, mobil tidak tertutup) ============ -->
+<div id="auth" class="screen show">
   <div class="auth-wrap">
-    <div class="logo big">NEON<span>RUSH</span></div>
-    <p class="tag">Balap Jalanan Malam · Tuning · Drift · Drag</p>
-    <div class="panel auth-panel">
-      <div class="tabs" id="auth-tabs">
-        <button data-tab="login" class="active">MASUK</button>
-        <button data-tab="register">DAFTAR</button>
-      </div>
-      <div class="map-pick" id="au-map">
-        <span class="mp-title">PILIH KOTA</span>
-        <div class="mp-row">
-          <button type="button" data-map="neopolis"><b>NEOPOLIS</b><small>Kota awal · bandara & terowongan</small></button>
-          <button type="button" data-map="malang"><b>KOTA MALANG</b><small>Peta asli · Alun-Alun Merdeka</small></button>
+    <div class="auth-judul">
+      <div class="logo">NEON<span>RUSH</span></div>
+      <p class="tag">Balap jalanan Kota Malang</p>
+    </div>
+    <div class="auth-panel" id="auth-panel">
+      <div class="au-awal">
+        <button id="au-guest" class="btn primary big">▶ MAIN SEKARANG</button>
+        <div class="au-dua">
+          <button id="au-masuk" class="btn">MASUK</button>
+          <button id="au-daftar" class="btn">DAFTAR</button>
         </div>
+        <button id="au-quit" class="au-teks">Keluar game</button>
       </div>
-      <label>Username <input id="au-user" maxlength="16" autocomplete="username" spellcheck="false"></label>
-      <label>Password <input id="au-pass" type="password" autocomplete="current-password"></label>
-      <label id="au-pass2-wrap" class="hidden">Ulangi Password <input id="au-pass2" type="password" autocomplete="new-password"></label>
-      <button id="au-go" class="btn primary">MASUK</button>
-      <button id="au-guest" class="btn ghost">Main sebagai Tamu (tanpa akun)</button>
-      <button id="au-quit" class="btn ghost danger">Keluar Game</button>
+      <div class="au-form">
+        <div class="tabs" id="auth-tabs">
+          <button data-tab="login" class="active">MASUK</button>
+          <button data-tab="register">DAFTAR</button>
+        </div>
+        <label>Username <input id="au-user" maxlength="16" autocomplete="username" spellcheck="false"></label>
+        <label>Password <input id="au-pass" type="password" autocomplete="current-password"></label>
+        <label id="au-pass2-wrap" class="hidden">Ulangi Password <input id="au-pass2" type="password" autocomplete="new-password"></label>
+        <button id="au-go" class="btn primary">MASUK</button>
+        <button id="au-kembali" class="au-teks">‹ Kembali</button>
+        <p id="au-mode" class="mode"></p>
+      </div>
       <p id="au-msg" class="msg"></p>
-      <p id="au-mode" class="mode"></p>
     </div>
   </div>
   <!-- footer: dibuat oleh, masukan, panduan, Saweria, tombol instal -->
@@ -67,6 +67,13 @@
     <button class="btn sm sf-install" id="sf-install" type="button">⬇ INSTAL GAME</button>
   </footer>
 </div>
+
+<!-- kemajuan penyiapan kota di belakang layar -->
+<div id="kota-muat"><div><span>Menyiapkan Kota Malang</span><b>0%</b></div><u><i></i></u></div>
+<script>
+// tombol yang ditekan sebelum skrip game selesai dimuat dicatat, lalu dijalankan begitu siap
+addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('#auth button[id]'); if (b && !window.NR_SIAP) { window.NR_AWAL = b.id; b.classList.add('ditekan'); } });
+</script>
 
 <!-- ============ PILIH MOBIL PERTAMA ============ -->
 <div id="starter" class="screen">
@@ -156,7 +163,7 @@
 <!-- ============ GARASI ============ -->
 <div id="garage" class="screen">
   <div class="g-top">
-    <div class="g-title">GARASI <span id="g-sub">NEOPOLIS</span></div>
+    <div class="g-title">GARASI <span id="g-sub">MALANG</span></div>
     <div class="g-wallet"><b id="g-money">$0</b><span><i id="g-rep">0</i> REP</span></div>
   </div>
   <div class="g-left panel">
@@ -264,8 +271,6 @@
       <select id="set-quality"><option value="low">Rendah (HP/laptop lama)</option><option value="medium">Sedang</option><option value="high">Tinggi (bayangan)</option></select></div>
     <div class="set-row"><span>Jarak Muat Kota (Malang)</span>
       <select id="set-view"><option value="300">300 m (paling ringan)</option><option value="600">600 m</option><option value="850">850 m (lebih berat)</option></select></div>
-    <div class="set-row"><span>Peta</span>
-      <select id="set-map"><option value="neopolis">Neopolis (kota fiksi)</option><option value="malang">Kota Malang (peta asli)</option></select></div>
     <div class="set-row"><span>Waktu / Suasana</span>
       <select id="set-time"><option value="dusk">Senja (realistis)</option><option value="day">Siang</option><option value="night">Malam (neon)</option></select></div>
     <div class="set-row"><span>Transmisi</span>
@@ -316,46 +321,45 @@
 <div id="toasts"></div>
 <div id="saving" class="hidden">Menyimpan…</div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<!-- efek pasca-proses (bloom). Jika gagal dimuat, game tetap jalan tanpa efek -->
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/CopyShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/EffectComposer.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/RenderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/ShaderPass.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
-<!-- pemuat model 3D .glb (untuk model mobil buatan sendiri) -->
-<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
-<script src="js/config.js"></script>
-<script src="js/utils.js"></script>
-<script src="js/data.js"></script>
-<script src="js/db.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/world.js"></script>
-<script src="js/car.js"></script>
-<script src="js/mobil-nyata.js"></script>
-<script src="js/traffic.js"></script>
-<script src="js/airport.js"></script>
-<script src="js/glb.js"></script>
-<script src="js/landmarks.js"></script>
-<script src="js/malang-nyata.js"></script>
-<script src="js/malang-dieng.js"></script>
-<script src="js/malang-langsep.js"></script>
-<script src="js/malang-ijen.js"></script>
-<script src="js/malang-balapan.js"></script>
-<script src="js/malang-kawi.js"></script>
-<script src="js/world-malang.js"></script>
-<script src="js/malang-muat.js"></script>
-<script>if (MalangWorld.wanted) document.write('<script src="js/malang-paket.js"><\/script>');</script>
-<script src="js/post.js"></script>
-<script src="js/race.js"></script>
-<script src="js/showroom.js"></script>
-<script src="js/designer.js"></script>
-<script src="js/gps.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/main.js"></script>
-<script src="js/tester.js"></script>
-<script src="js/footer.js"></script>
+<!-- Urutan muat: (1) layar awal + mobil, (2) kota & balapan (NR_KOTA, dimuat Game.siapkanKota).
+     ?v=... = sidik isi berkas, ditulis otomatis oleh alat-malang/versi.js. Jalankan itu setiap kali ada berkas js/css yang berubah. -->
+<script>
+window.NR_KOTA = [
+  'js/pustaka/GLTFLoader.js?v=3f677df1',
+  'js/pustaka/efek.js?v=2c4dbd66',
+  'js/traffic.js?v=643a97e7',
+  'js/glb.js?v=c1adcfa5',
+  'js/malang-nyata.js?v=62edf5f5',
+  'js/malang-dieng.js?v=94466920',
+  'js/malang-langsep.js?v=88e2e7dc',
+  'js/malang-ijen.js?v=6f6d56e3',
+  'js/malang-balapan.js?v=07bdebe7',
+  'js/malang-kawi.js?v=2a6d3d77',
+  'js/malang-kawi2.js?v=2a7e9e59',
+  'js/world-malang.js?v=c89f7e9a',
+  'js/malang-muat.js?v=b6156110',
+  'js/malang-paket.js?v=4c1bcc0d',
+  'js/post.js?v=7e6a09ab',
+  'js/race.js?v=db824590',
+  'js/designer.js?v=1bff8182',
+  'js/gps.js?v=70a3ecea',
+  'js/tester.js?v=f08e8e1a',
+];
+window.NR_JAUH = 'js/malang-jauh.js?v=a9d5f686';
+</script>
+<script defer src="js/pustaka/three.min.js?v=15ed3c8d"></script>
+<script defer src="js/config.js?v=cd11bb5e"></script>
+<script defer src="js/utils.js?v=5fe2ebf7"></script>
+<script defer src="js/data.js?v=a93f2082"></script>
+<script defer src="js/db.js?v=36cacacf"></script>
+<script defer src="js/audio.js?v=a1bf138a"></script>
+<script defer src="js/world.js?v=37bc839a"></script>
+<script defer src="js/car.js?v=31113f0f"></script>
+<script defer src="js/mobil-nyata.js?v=93c81472"></script>
+<script defer src="js/showroom.js?v=bf36ddb6"></script>
+<script defer src="js/footer.js?v=8da00ccb"></script>
+<script defer src="js/ui.js?v=1bf58e23"></script>
+<script defer src="js/main.js?v=e31f497e"></script>
 <!-- Amajing Portal: catat waktu main, rekor, koin. Hanya aktif di situs yang punya folder portal. -->
 <script>window.AMJ_GAME='neonrush';if(location.protocol.indexOf('http')===0&&location.pathname.split('/').length>2)(function(d){var s=d.createElement('script');s.async=true;s.src='../5bip-xdq3-ghj1/sdk.js?h='+Math.floor(Date.now()/864e5);d.head.appendChild(s)})(document)</script>
 </body>

@@ -252,4 +252,4 @@ const Tester = {
   },
 };
 
-addEventListener('load', () => Tester.init());
+Tester.init();

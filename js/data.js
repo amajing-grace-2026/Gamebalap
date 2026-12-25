@@ -136,50 +136,11 @@ DATA.sellPrice = (entry) => {
 };
 
 /* ---------------- EVENT BALAP -----------------
-   Kota berupa grid 8x8 blok, simpang (i,j) dengan i,j = 0..8.
-   route: daftar titik sudut (harus segaris), loop = sirkuit tertutup */
-DATA.EVENTS = [
-  // ---- Tier 1
-  { id: 'c1', type: 'circuit', name: 'Lingkar Pelabuhan', tier: 1, req: 0, laps: 2, opp: 3,
-    route: [[1, 1], [4, 1], [4, 3], [1, 3]], loop: true },
-  { id: 's1', type: 'sprint', name: 'Sprint Pasar Malam', tier: 1, req: 0, opp: 3,
-    route: [[7, 1], [7, 5], [5, 5], [5, 7], [8, 7]], loop: false },
-  { id: 'd1', type: 'drift', name: 'Drift Gudang Tua', tier: 1, req: 0, laps: 2,
-    route: [[2, 5], [4, 5], [4, 7], [2, 7]], loop: true, targets: [4500, 3000, 1800] },
-  { id: 'g1', type: 'drag', name: 'Drag Jalan Layang', tier: 1, req: 0, opp: 3,
-    route: [[0, 4], [8, 4]], loop: false },
-  // ---- Tier 2
-  { id: 'c2', type: 'circuit', name: 'Sirkuit Distrik Tengah', tier: 2, req: 400, laps: 2, opp: 3,
-    route: [[2, 2], [6, 2], [6, 4], [5, 4], [5, 6], [2, 6]], loop: true },
-  { id: 's2', type: 'sprint', name: 'Sprint Jembatan Ungu', tier: 2, req: 400, opp: 3,
-    route: [[0, 7], [3, 7], [3, 4], [6, 4], [6, 0]], loop: false },
-  { id: 'd2', type: 'drift', name: 'Drift Taman Kanal', tier: 2, req: 400, laps: 2,
-    route: [[6, 5], [8, 5], [8, 8], [7, 8], [7, 6], [6, 6]], loop: true, targets: [7000, 4800, 3000] },
-  { id: 'g2', type: 'drag', name: 'Drag Bulevar Utara', tier: 2, req: 400, opp: 3,
-    route: [[4, 0], [4, 8]], loop: false },
-  { id: 'x1', type: 'sprint', name: 'Sprint Terowongan Kabut', tier: 2, req: 400, opp: 3,
-    route: [[2, 4], [8, 4]], tail: [[1240, 400], [1311, 400], [1311, 622.5], [1900, 622.5]], loop: false },
-  { id: 'g3', type: 'drag', name: 'Drag Landasan Pacu', tier: 2, req: 400, opp: 3,
-    points: [[1290, 622.5], [1940, 622.5]], loop: false },
-  // ---- Tier 3
-  { id: 'c3', type: 'circuit', name: 'Lingkar Luar Kota', tier: 3, req: 1200, laps: 2, opp: 3,
-    route: [[0, 0], [8, 0], [8, 8], [0, 8]], loop: true },
-  { id: 's3', type: 'sprint', name: 'Sprint Lintas Kota', tier: 3, req: 1200, opp: 3,
-    route: [[8, 2], [5, 2], [5, 0], [2, 0], [2, 4], [0, 4]], loop: false },
-  { id: 'd3', type: 'drift', name: 'Drift Zig-Zag Neon', tier: 3, req: 1200, laps: 2,
-    route: [[3, 3], [4, 3], [4, 4], [5, 4], [5, 5], [3, 5]], loop: true, targets: [8500, 6000, 3800] },
-  // ---- Final
-  { id: 'c4', type: 'circuit', name: 'GRAND FINAL: Mahkota Neon', tier: 4, req: 2500, laps: 2, opp: 3,
-    route: [[0, 1], [3, 1], [3, 0], [7, 0], [7, 3], [8, 3], [8, 7], [4, 7], [4, 8], [0, 8]], loop: true },
-];
+   Diisi MalangWorld._events(): ev.path = titik rapat di sepanjang jalan asli */
+DATA.EVENTS = [];
 DATA.eventById = (id) => DATA.EVENTS.find((e) => e.id === id);
 // titik awal & titik kedua event (koordinat dunia)
-DATA.evPoints = (ev) => {
-  if (ev.path) return [ev.path[0], ev.path[3] || ev.path[1]].map((p) => ({ x: p[0], z: p[1] }));
-  if (ev.points) return ev.points.slice(0, 2).map((p) => ({ x: p[0], z: p[1] }));
-  return ev.route.slice(0, 2).map((r) => World.node(r[0], r[1]));
-};
-DATA.usesAirport = (ev) => !!(ev.points || ev.tail);
+DATA.evPoints = (ev) => [ev.path[0], ev.path[3] || ev.path[1]].map((p) => ({ x: p[0], z: p[1] }));
 DATA.TIER = {
   1: { money: [2500, 1200, 600], rep: [120, 60, 30], skill: 0.84, cars: ['pixel', 'vespera', 'rondo'], up: [0, 0] },
   2: { money: [5000, 2500, 1200], rep: [220, 110, 50], skill: 0.9, cars: ['kitsune', 'bravado', 'vespera', 'rondo'], up: [0, 1] },
@@ -194,7 +155,6 @@ DATA.TYPE_INFO = {
 };
 DATA.RIVALS = ['Raka "Kilat"', 'Sinta Neon', 'Bayu Turbo', 'Dewi Drift', 'Joko Nitro', 'Maya Vortex', 'Rio Blaze',
   'Nadia Ghost', 'Tono Malam', 'Laras Kobra', 'Dimas Shift', 'Kirana Voltase'];
-DATA.GARAGE_NODE = [4, 4];
 
 // Mobil awal untuk pemain baru & akun tamu: Jade Blade RS (hijau mint metalik)
 DATA.DEFAULT_CAR = 'jade';

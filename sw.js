@@ -1,8 +1,10 @@
-/* Service worker Neon Rush — membuat game bisa diinstal & dibuka lagi tanpa internet.
-   File game sendiri: ambil dari jaringan dulu (selalu versi terbaru), simpan salinan untuk offline.
-   Pustaka CDN (Three.js, font): pakai salinan tersimpan dulu, karena versinya tidak berubah. */
-const CACHE = 'neon-rush-v3';
-const CORE = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
+/* Service worker Neon Rush: game bisa diinstal, dibuka tanpa internet, dan kunjungan berikutnya hampir seketika.
+   - halaman utama : dari jaringan (selalu terbaru); bila jaringan lambat (> 0,8 detik) pakai simpanan
+   - js/css ?v=... : dari simpanan. Alamatnya berubah bila isinya berubah (alat-malang/versi.js), jadi versi tak pernah tercampur
+   - gambar/model  : dari simpanan dulu, disegarkan di belakang layar */
+const CACHE = 'neon-rush-v4';
+const CORE = ['index.html', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/sampul.webp', 'icons/sampul-hp.webp'];
+const LOKAL = /^(localhost|127\.0\.0\.1)$/.test(self.location.hostname);
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).catch(() => {}));
@@ -13,28 +15,42 @@ self.addEventListener('activate', (e) => {
   e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('neon-rush-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 
+// simpan; versi lama dari berkas yang sama dibuang
+async function simpan(req, res) {
+  if (!res || res.status !== 200) return;
+  const c = await caches.open(CACHE), u = new URL(typeof req === 'string' ? req : req.url, self.location.href);
+  await c.put(req, res);
+  if (u.search) for (const k of await c.keys()) { const v = new URL(k.url); if (v.pathname === u.pathname && v.search !== u.search) await c.delete(k); }
+}
+const ada = (req) => caches.open(CACHE).then((c) => c.match(req));
+
+// setelah game siap, halaman mengirim daftar berkas yang dipakai → disimpan semua, jadi kunjungan kedua tidak mengunduh lagi
+self.addEventListener('message', (e) => {
+  if (!e.data || !e.data.simpan || LOKAL) return;
+  e.waitUntil((async () => { for (const u of e.data.simpan) if (new URL(u).origin === self.location.origin && !(await ada(u))) await fetch(u).then((r) => simpan(u, r)).catch(() => {}); })());
+});
+
 self.addEventListener('fetch', (e) => {
-  const req = e.request;
-  if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-  // jangan menyimpan panggilan database (Google Apps Script) atau server lokal
-  if (url.hostname.endsWith('script.google.com') || url.hostname.endsWith('googleusercontent.com') || url.pathname.endsWith('/__shutdown')) return;
-  const sameOrigin = url.origin === self.location.origin;
-  if (sameOrigin) {
-    const page = req.mode === 'navigate', main = page && /\/(index\.html)?$/.test(url.pathname), code = page || /\.(js|css|html)$/.test(url.pathname);
-    // halaman & skrip selalu dicek ulang ke server, supaya versi lama dan baru tidak pernah tercampur
-    e.respondWith(
-      fetch(req, code ? { cache: 'no-cache' } : undefined).then((res) => {
-        if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(main ? 'index.html' : req, copy)); }
-        return res;
-      }).catch(() => (main ? caches.match('index.html') : caches.match(req)).then((r) => r || (page ? caches.match('index.html') : Response.error())))
-    );
-  } else if (/cdnjs\.cloudflare\.com|cdn\.jsdelivr\.net|fonts\.(googleapis|gstatic)\.com/.test(url.hostname)) {
-    e.respondWith(
-      caches.match(req).then((hit) => hit || fetch(req).then((res) => {
-        if (res.ok || res.type === 'opaque') { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
-        return res;
-      }))
-    );
+  const req = e.request, url = new URL(req.url);
+  if (req.method !== 'GET' || url.origin !== self.location.origin || url.pathname.endsWith('/__shutdown')) return;
+  if (!url.href.startsWith(self.registration.scope)) return; // berkas milik aplikasi lain
+  const main = req.mode === 'navigate' && /\/(index\.html)?$/.test(url.pathname), kunci = main ? 'index.html' : req;
+  const jaringan = (opt) => fetch(req, opt).then((res) => { if (res.ok) e.waitUntil(simpan(kunci, res.clone()).catch(() => {})); return res; });
+
+  if (LOKAL || (req.mode === 'navigate' && !main)) { // saat dikembangkan & halaman panduan: selalu yang terbaru
+    e.respondWith(jaringan({ cache: 'no-cache' }).catch(() => ada(kunci).then((r) => r || Response.error())));
+  } else if (main) {
+    e.respondWith((async () => {
+      const net = jaringan({ cache: 'no-cache' }), old = await ada(kunci);
+      if (!old) return net;
+      net.catch(() => {}); e.waitUntil(net.catch(() => {}));
+      return Promise.race([net.catch(() => old), new Promise((ok) => setTimeout(() => ok(old), 800))]);
+    })());
+  } else {
+    e.respondWith(ada(req).then((old) => {
+      if (!old) return jaringan();
+      if (!url.searchParams.has('v')) e.waitUntil(jaringan().catch(() => {}));
+      return old;
+    }));
   }
 });

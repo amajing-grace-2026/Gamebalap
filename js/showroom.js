@@ -7,7 +7,7 @@ const Showroom = {
     s.background = new THREE.Color(0x07050f);
     s.fog = new THREE.Fog(0x07050f, 18, 45);
     this.camera = new THREE.PerspectiveCamera(42, innerWidth / innerHeight, 0.1, 200);
-    this.angle = 0.8; this.autoSpin = true; this.dist = 8.2; this.height = 2.1;
+    this.angle = 0.62; this.autoSpin = true; this.dist = 8.2; this.height = 2.1;
     this.offsetX = 0;
 
     s.add(new THREE.HemisphereLight(0x8877ff, 0x110818, 0.6));
@@ -84,7 +84,7 @@ const Showroom = {
     this.w = w; this.h = h;
     if (!this.camera) return;
     this.camera.aspect = w / h;
-    if (this.design) this.setDesignView(true); else this.setShift(this.shift || 0);
+    if (this.design) this.setDesignView(true); else this.setShift(this.shift || 0, this.naik);
   },
   // mode Studio Desain: mobil di setengah atas layar, berputar pelan, sisi samping terlihat
   setDesignView(on) {
@@ -94,11 +94,13 @@ const Showroom = {
     else { this.dist = 8.2; this.autoSpin = true; this.setShift(this.shift || 0); return; }
     this.camera.updateProjectionMatrix();
   },
+  // layar awal: menu di kiri → mobil di kanan; layar tegak (HP): menu di bawah → mobil di atas
+  setLayarAwal(form) { this.setShift(0.17, form ? 0.2 : 0.1); }, // formulir terbuka di HP tegak: mobil naik supaya tidak tertutup
   // geser tampilan agar mobil tidak tertutup panel (frac = bagian lebar layar)
-  setShift(frac) {
-    this.shift = frac;
+  setShift(frac, naik = 0) {
+    this.shift = frac; this.naik = naik;
     const w = this.w || innerWidth, h = this.h || innerHeight;
-    if (w <= 820) this.camera.setViewOffset(w, h, 0, frac ? -h * 0.2 : 0, w, h); // layar sempit: mobil di bawah panel
+    if (naik) { if (w < h) this.camera.setViewOffset(w, h, 0, h * naik, w, h); else this.camera.setViewOffset(w, h, -w * frac, 0, w, h); } else if (w <= 820) this.camera.setViewOffset(w, h, 0, frac ? -h * 0.2 : 0, w, h); // layar sempit: mobil di bawah panel
     else if (frac) this.camera.setViewOffset(w, h, -w * frac, 0, w, h);
     else this.camera.clearViewOffset();
     this.camera.updateProjectionMatrix();

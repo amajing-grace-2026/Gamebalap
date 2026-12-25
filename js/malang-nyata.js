@@ -9,20 +9,18 @@
 const Nyata = {
   img: {}, _t: {},
   COLOR: ['asphalt', 'brick', 'stone', 'paving', 'soil', 'bark', 'plaster', 'genteng', 'shutter', 'grass'],
-  // muat semua gambar dulu supaya kota dibangun sekali jadi; gambar yang gagal diganti warna polos
-  preload(done) {
-    const low = Game.settings.quality === 'low';
-    const names = this.COLOR.concat(low ? [] : ['asphalt_n', 'brick_n', 'stone_n', 'paving_n', 'soil_n', 'bark_n']);
-    if (Game.settings.time === 'day') names.push('langit-siang');
-    let left = names.length, over = false;
-    const end = () => { if (!over) { over = true; done(); } };
-    names.forEach((n) => {
+  // Gambar yang wajib ada sebelum kota dibangun (aspal, langit, dan yang ikut dilukis ke kanvas lain).
+  penting() { return ['asphalt', 'plaster', 'shutter', 'bark'].concat(Game.settings.time === 'day' ? ['langit-siang'] : []); },
+  // Sisanya menyusul; sementara itu dipakai warna polos, lalu diganti lewat _telat
+  sisanya() { const P = this.penting(); return ['asphalt'].concat(this.COLOR, Game.settings.quality === 'low' ? [] : ['asphalt_n', 'brick_n', 'stone_n', 'paving_n', 'soil_n', 'bark_n']).filter((n, i) => i === 0 || !P.includes(n)); },
+  // awal = true: aspal memakai versi kecil (asphalt-awal), versi penuhnya menyusul
+  muat(names, awal) {
+    return Promise.all(names.map((n) => new Promise((ok) => {
       const im = new Image();
-      im.onload = () => { this.img[n] = im; this._telat(n); if (--left === 0) end(); };
-      im.onerror = () => { console.warn('Tekstur gagal dimuat', n); if (--left === 0) end(); };
-      im.src = 'textures/' + n + '.webp';
-    });
-    setTimeout(end, 15000);
+      im.onload = () => { this.img[n] = im; this._telat(n); ok(); };
+      im.onerror = () => { console.warn('Tekstur gagal dimuat', n); ok(); };
+      im.src = 'textures/' + n + (awal && n === 'asphalt' ? '-awal' : '') + '.webp';
+    })));
   },
   // internet lambat: gambar yang selesai sesudah game mulai menggantikan warna abu-abu sementara
   _telat(n) {
@@ -46,6 +44,7 @@ const Nyata = {
   },
   // bahan & gambar yang hanya dipakai satu kawasan: ikut dibuang saat kawasan itu ditinggalkan
   milik(mats) { const T = new Set(Object.values(this._t)); Object.values(mats).forEach((m) => { m.milik = true; ['map', 'emissiveMap'].forEach((k) => { if (m[k] && !T.has(m[k])) m[k].milik = true; }); }); },
+  klon(n, id, u, v) { const k = n + '@' + id; if (this._t[k]) return this._t[k]; const t = this.tex(n).clone(); t.repeat.set(u, v); t.needsUpdate = true; return (this._t[k] = t); },
   // tekstur yang sama dengan ukuran ubin berbeda (m)
   rep(n, m) { const k = n + '@' + m; if (this._t[k]) return this._t[k]; const t = this.tex(n).clone(); t.repeat.set(1 / m, 1 / m); t.needsUpdate = true; return (this._t[k] = t); },
 

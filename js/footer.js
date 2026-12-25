@@ -67,4 +67,4 @@ const Footer = {
     setTimeout(() => t.remove(), 6500);
   },
 };
-window.addEventListener('load', () => Footer.init());
+Footer.init();
