@@ -21,10 +21,11 @@ const MalangWorld = {
     Nyata.Langsep.prep(this); // Jl. Raya Langsep
     Nyata.Ijen.prep(this); // bulevar Jl. Besar Ijen
     Nyata.Balapan.prep(this); // Simpang Balapan
+    Nyata.Kawi.prep(this); // Jl. Kawi Atas & Jl. Kawi
     this._prepTerrain();
     this._prepRoads();
     this._customIjen();
-    if (Nyata.Cyber.on) { this.clears = (this.clears || []).concat(Nyata.Cyber.clears); this.extraBoxes = (this.extraBoxes || []).concat(Nyata.Cyber.boxes(), Nyata.Dieng.boxes(), Nyata.Langsep.boxes(), Nyata.Ijen.boxes(), Nyata.Balapan.boxes()); }
+    if (Nyata.Cyber.on) { this.clears = (this.clears || []).concat(Nyata.Cyber.clears); this.extraBoxes = (this.extraBoxes || []).concat(Nyata.Cyber.boxes(), Nyata.Dieng.boxes(), Nyata.Langsep.boxes(), Nyata.Ijen.boxes(), Nyata.Balapan.boxes(), Nyata.Kawi.boxes()); }
     this._prepAlun();
     this._prepColliders();
     this._prepGarage();
@@ -157,24 +158,28 @@ const MalangWorld = {
   surface(x, z) {
     const mb = Nyata.Balapan.muka(x, z); if (mb) return mb; // pelataran Simpang Balapan
     const L = this._cell(x, z);
-    let best = null, by = -1e9, walkY = -1e9;
+    // Ruas yang benar-benar dilewati titik ini didahulukan; ujung ruas tetangga (t terjepit) hanya dipakai di tikungan yang bolong,
+    // supaya tinggi jalan landai mulus dan tidak berundak tiap sambungan ruas.
+    let best = null, by = -1e9, walkY = -1e9, uj = null, uy = -1e9, wu = -1e9;
     if (L) {
       for (let i = 0; i < L.length; i++) {
         const s = L[i];
         const dx = s.bx - s.ax, dz = s.bz - s.az;
         const l2 = dx * dx + dz * dz || 1;
-        const t = U.clamp(((x - s.ax) * dx + (z - s.az) * dz) / l2, 0, 1);
+        const t0 = ((x - s.ax) * dx + (z - s.az) * dz) / l2, t = U.clamp(t0, 0, 1), dl = t0 > -0.001 && t0 < 1.001;
         const px = s.ax + dx * t - x, pz = s.az + dz * t - z;
         const d2 = px * px + pz * pz, lim = s.hw + 0.4;
         if (d2 > lim * lim) {
           const wl = s.hw + (s.walk || 0);
-          if (s.walk && d2 < wl * wl) walkY = Math.max(walkY, s.ay + (s.by - s.ay) * t + 0.21);
+          if (s.walk && d2 < wl * wl) { const wy = s.ay + (s.by - s.ay) * t + 0.21; if (dl) walkY = Math.max(walkY, wy); else wu = Math.max(wu, wy); }
           continue;
         }
         const y = s.ay + (s.by - s.ay) * t + s.lift;
-        if (y > by) { by = y; best = s; }
+        if (dl) { if (y > by) { by = y; best = s; } } else if (y > uy) { uy = y; uj = s; }
       }
     }
+    if (!best && uj) { best = uj; by = uy; }
+    if (walkY < -1e8) walkY = wu;
     if (best) return { y: by, seg: best };
     if (walkY > -1e8) return { y: walkY, seg: null };
     const tb = Nyata.Balapan.on ? Nyata.Balapan.tepiY(x, z) : null; if (tb != null) return { y: Math.max(tb, this.terrainH(x, z) + 0.02), seg: null };
@@ -792,7 +797,7 @@ const MalangWorld = {
     Nyata.Cyber.build(this, scene, dark, shadows, night);
     Nyata.Dieng.build(this, scene, dark, shadows, night, tint);
     Nyata.Langsep.build(this, scene, dark, shadows, night, tint);
-    Nyata.Ijen.build(this, scene, dark, shadows, night, tint); Nyata.Balapan.build(this, scene, dark, shadows, night, tint);
+    Nyata.Ijen.build(this, scene, dark, shadows, night, tint); Nyata.Balapan.build(this, scene, dark, shadows, night, tint); Nyata.Kawi.build(this, scene, dark, shadows, night, tint);
 
     // ---- landmark (sementara kotak + papan nama; detail menyusul dari foto)
     this._landmarks(scene, T, night, dark, shadows);
@@ -946,6 +951,7 @@ const MalangWorld = {
         let tx = b[0] - a[0], tz = b[2] - a[2]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
         const ls = { k, ch, p, tx, tz, nx: -tz * side, nz: tx * side, hw: r.w / 2 };
         if (Nyata.Balapan.dalam(p[0] + ls.nx * (ls.hw + 0.9), p[2] + ls.nz * (ls.hw + 0.9), 1)) { ls.nx = -ls.nx; ls.nz = -ls.nz; if (Nyata.Balapan.dalam(p[0] + ls.nx * (ls.hw + 0.9), p[2] + ls.nz * (ls.hw + 0.9), 1)) continue; } // jangan berdiri di pelataran aspal
+        const hal = (q) => this._otherRoad(p[0] + q.nx * (q.hw + 0.9), p[2] + q.nz * (q.hw + 0.9), r); if (hal(ls)) { ls.nx = -ls.nx; ls.nz = -ls.nz; if (hal(ls)) continue; } // jangan berdiri di jalan lain
         spots.push(ls);
       }
     });
