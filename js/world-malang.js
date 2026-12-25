@@ -18,10 +18,11 @@ const MalangWorld = {
     this._useReal();
     Nyata.Cyber.prep(this); // kawasan rinci depan Cyber Mall
     Nyata.Dieng.prep(this); // Jl. Terusan Dieng, simpang, Jl. Raya Dieng
+    Nyata.Langsep.prep(this); // Jl. Raya Langsep
     this._prepTerrain();
     this._prepRoads();
     this._customIjen();
-    if (Nyata.Cyber.on) { this.clears = (this.clears || []).concat(Nyata.Cyber.clears); this.extraBoxes = (this.extraBoxes || []).concat(Nyata.Cyber.boxes(), Nyata.Dieng.boxes()); }
+    if (Nyata.Cyber.on) { this.clears = (this.clears || []).concat(Nyata.Cyber.clears); this.extraBoxes = (this.extraBoxes || []).concat(Nyata.Cyber.boxes(), Nyata.Dieng.boxes(), Nyata.Langsep.boxes()); }
     this._prepAlun();
     this._prepColliders();
     this._prepGarage();
@@ -643,8 +644,8 @@ const MalangWorld = {
           const put = (s, v) => {
             const { p, nx, nz, gap } = s, y = p[1] + 0.05, base = wp.length / 3;
             // kedua jalur bisa beda tinggi: tepi median bertemu di tengah
-            const yo = gap ? this.surface(p[0] + nx * (hw + gap), p[2] + nz * (hw + gap)).y : 0, ye = gap ? (y + yo) / 2 + 0.16 : y + 0.16;
-            const wd = gap ? Math.max(SW, gap / 2 + 0.35) : SW, u0 = gap ? 10 : 0;
+            const yo = gap ? this.surface(p[0] + nx * (hw + gap), p[2] + nz * (hw + gap)).y : 0, wd = gap ? Math.max(SW, gap / 2 + 0.35) : SW, ye = gap ? y + (yo - y) * wd / gap + 0.16 : y + 0.16; // garis lurus dari tepi ke tepi: dua belahan median sebidang
+            const u0 = gap ? 10 : 0;
             wp.push(p[0] + nx * hw, y - 0.05, p[2] + nz * hw, p[0] + nx * hw, y + 0.16, p[2] + nz * hw,
               p[0] + nx * (hw + wd), ye, p[2] + nz * (hw + wd), p[0] + nx * (hw + wd), ye - 0.96, p[2] + nz * (hw + wd));
             wu.push(u0, v / 2, u0 + 0.1, v / 2, u0 + 1, v / 2, u0 + 1.1, v / 2);
@@ -790,6 +791,7 @@ const MalangWorld = {
     Nyata.wires(this, scene, dark, shadows);
     Nyata.Cyber.build(this, scene, dark, shadows, night);
     Nyata.Dieng.build(this, scene, dark, shadows, night, tint);
+    Nyata.Langsep.build(this, scene, dark, shadows, night, tint);
 
     // ---- landmark (sementara kotak + papan nama; detail menyusul dari foto)
     this._landmarks(scene, T, night, dark, shadows);

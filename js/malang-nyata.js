@@ -302,7 +302,7 @@ const Nyata = {
   },
 
   // ------------------------------------------------------------------ sepeda motor + pengendara (1 mesh)
-  motor(k) {
+  motor(k, kosong) { // kosong = motor parkir tanpa pengendara
     const R = U.rng(k * 97 + 5), P = [], N = [], C = [], M = new THREE.Matrix4(), v = new THREE.Vector3(), nm = new THREE.Matrix3();
     const add = (g, hex, x, y, z, rx = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
       const q = g.index ? g.toNonIndexed() : g, c = new THREE.Color(hex).convertSRGBToLinear(), A = q.attributes.position, B = q.attributes.normal;
@@ -329,7 +329,7 @@ const Nyata = {
         add(L, shirt, s * 0.25, 1.22, z + 0.12, -0.75, s * 0.12, 0.052, 0.34, 0.052); add(L, front ? '#a9764f' : shirt, s * 0.29, 1.09, z + 0.34, -1.25, 0, 0.04, 0.32, 0.04);
       });
     };
-    rider(-0.16, true); if (R() < 0.35) rider(-0.52, false);
+    if (!kosong) { rider(-0.16, true); if (R() < 0.35) rider(-0.52, false); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
     g.userData.shared = true; return g;
   },
