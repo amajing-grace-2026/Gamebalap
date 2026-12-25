@@ -18,11 +18,17 @@ const Nyata = {
     const end = () => { if (!over) { over = true; done(); } };
     names.forEach((n) => {
       const im = new Image();
-      im.onload = () => { this.img[n] = im; if (--left === 0) end(); };
+      im.onload = () => { this.img[n] = im; this._telat(n); if (--left === 0) end(); };
       im.onerror = () => { console.warn('Tekstur gagal dimuat', n); if (--left === 0) end(); };
       im.src = 'textures/' + n + '.webp';
     });
     setTimeout(end, 15000);
+  },
+  // internet lambat: gambar yang selesai sesudah game mulai menggantikan warna abu-abu sementara
+  _telat(n) {
+    const T = this._t, old = T[n]; if (!old) return;
+    delete T[n]; const im = this.tex(n).image; T[n] = old;
+    Object.keys(T).forEach((k) => { if (k === n || k.startsWith(n + "@")) { T[k].image = im; T[k].needsUpdate = true; } });
   },
   tex(n) {
     if (this._t[n]) return this._t[n];
