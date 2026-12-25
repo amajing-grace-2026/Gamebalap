@@ -81,6 +81,7 @@ const Game = {
       return;
     }
     this.renderer = r;
+    r.debug.checkShaderErrors = false; // membaca status shader = menunggu shader itu selesai
     r.setPixelRatio(Math.min(devicePixelRatio || 1, q === 'high' ? 2 : q === 'medium' ? 1.5 : 1));
     r.setSize(innerWidth, innerHeight);
     r.outputEncoding = THREE.sRGBEncoding;
@@ -104,17 +105,27 @@ const Game = {
     UI.init(this);
     UI.showAuth();
     UI.hudMode('none');
-    this.last = performance.now();
-    requestAnimationFrame((t) => { this.loop(t); document.body.classList.add('hidup'); });
+    this._hidupkan();
     this.siapkanKota().catch((e) => { console.error('Kota gagal disiapkan', e); this.kota.gagal = true; UI.kota(0, 'Kota gagal dimuat. Periksa internet lalu muat ulang.'); });
   },
 
+  // Shader panggung mobil disusun dulu oleh kartu grafis di belakang gambar sampul; baru sesudah jadi mobil 3D ditampilkan.
+  // Kalau langsung digambar, seluruh layar (termasuk tombol) ikut tertahan 1-2 detik di kunjungan pertama.
+  async _hidupkan() {
+    const r = this.renderer, gl = r.getContext(), ext = gl.getExtension('KHR_parallel_shader_compile'), t0 = performance.now();
+    r.compile(Showroom.scene, Showroom.camera);
+    if (ext) while (performance.now() - t0 < 6000 && r.info.programs.some((p) => p.program && !gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR))) await this._jeda();
+    performance.mark('mobil hidup');
+    this.last = performance.now();
+    requestAnimationFrame((t) => { this.loop(t); document.body.classList.add('hidup'); });
+  },
   // jeda satu frame (tetap jalan walau tab sedang disembunyikan)
   _jeda() { return new Promise((ok) => { let s = false; const f = () => { if (!s) { s = true; ok(); } }; requestAnimationFrame(f); setTimeout(f, 60); }); },
-  // jalankan pembuat bertahap: beberapa milidetik per frame; lebih cepat bila pemain sudah menunggu
+  // jalankan pembuat bertahap: separuh waktu tiap frame (14-32 ms), jadi perangkat lambat tidak menunggu berlipat; lebih cepat bila pemain sudah menunggu
   async _cicilan(gen) {
-    for (;;) {
-      const t0 = performance.now(), jatah = this.state === 'tunggu' ? 40 : 7;
+    for (let lalu = performance.now() - 28;;) {
+      const t0 = performance.now(), jatah = this.state === 'tunggu' ? 40 : U.clamp((t0 - lalu) / 2, 14, 32);
+      lalu = t0;
       do { if (gen.next().done) return; } while (performance.now() - t0 < jatah);
       await this._jeda();
     }
@@ -131,10 +142,11 @@ const Game = {
     const L = window.NR_KOTA; let n = 0;
     const awal = ['asphalt-awal', 'plaster', 'shutter', 'bark'].concat(this.settings.time === 'day' ? ['langit-siang'] : []).map((n) => { const im = new Image(); im.src = 'textures/' + n + '.webp'; return im; }); // diunduh bersamaan dengan skripnya
     await Promise.all(L.map((u) => this._skrip(u).then(() => { n++; maju(0.02 + 0.4 * n / L.length); })));
-    await Nyata.muat(Nyata.penting(), true); awal.length = 0;
-    const sisa = Nyata.muat(Nyata.sisanya()); // menyusul sambil kota dibangun
+    const pokok = Nyata.muat(Nyata.penting(), true);
     maju(0.5, 'Membangun Kota Malang');
-    await this._cicilan(MalangWorld.pasang());
+    await this._cicilan(MalangWorld.pasang()); // hitungan saja: jalan terus sambil gambar pokok masih diunduh
+    await pokok; awal.length = 0;
+    const sisa = Nyata.muat(Nyata.sisanya()); // menyusul sambil kota dibangun
     maju(0.6);
     await this._cicilan(MalangWorld.bangun(this.scene, r, q, this.settings.time));
     // Rendah: jarak pandang ±900 m (kabut, langit & pegunungan sudah disesuaikan World)
@@ -151,7 +163,7 @@ const Game = {
       });
     }
     await maju(0.75, 'Menata jalan & gedung');
-    FX.init(this.scene);
+    FX.init(this.scene); Rusak.init(this.scene);
     Post.init(r, this.scene, this.camera, q, World.T);
     this.resize();
     this.buildMarkers();
@@ -478,6 +490,10 @@ const Game = {
     const fov = 60 + Math.min(22, sp * 0.28) + (p.nitroOn ? 8 : 0);
     cam.fov += (fov - cam.fov) * Math.min(1, dt * 3);
     cam.updateProjectionMatrix();
+    if (Rusak.guncang > 0.01) { // benturan keras
+      const g = Rusak.guncang; Rusak.guncang *= Math.exp(-dt * 7);
+      cam.position.x += U.rand(-g, g); cam.position.y += U.rand(-g, g) * 0.6; cam.position.z += U.rand(-g, g);
+    }
     if (p.nitroOn || sp > 55) {
       const s = (p.nitroOn ? 0.05 : 0.02);
       cam.position.x += U.rand(-s, s); cam.position.y += U.rand(-s, s);
@@ -506,7 +522,8 @@ const Game = {
     if (racing) Race.update(dt);
     const n = Math.max(1, Math.ceil(dt / 0.0125));
     const h = dt / n;
-    let hitMax = 0;
+    let hitMax = 0, kontak = null;
+    p.bentur = null;
     for (let k = 0; k < n; k++) {
       for (const v of cars) {
         v.update(h);
@@ -515,17 +532,18 @@ const Game = {
       }
       for (let i = 0; i < cars.length; i++) {
         for (let j = i + 1; j < cars.length; j++) {
-          const hv = collideCars(cars[i], cars[j], false);
+          const hv = collideCars(cars[i], cars[j], cars[i] === p ? 0.25 : cars[j] === p ? 0.75 : 0.5); // pemain lebih kokoh
           if (hv > 2 && (cars[i] === p || cars[j] === p)) hitMax = Math.max(hitMax, hv);
         }
       }
       if (!racing) {
         for (const t of Traffic.cars) {
-          const hv = collideCars(p, t, true);
+          // kendaraan lain yang kalah: terpental, mobil pemain hanya kehilangan sedikit laju
+          const hv = collideCars(p, t, t.mentok > 0 ? 0.7 : t.ba);
+          if (t.sentuh) { t.sentuh = false; Traffic.pentalkan(t, hv, p); }
           if (hv > 0.5) {
-            t.stun = 2.5;
             if (hv > 3 && t.honk <= 0) { AudioSys.horn(); t.honk = 4; }
-            hitMax = Math.max(hitMax, hv);
+            if (hv > hitMax) { hitMax = hv; kontak = t.kontak; }
           }
         }
       }
@@ -533,10 +551,13 @@ const Game = {
     if (!racing) Traffic.update(dt, [p]);
     cars.forEach((v) => v.sync(dt));
     // efek tabrakan
+    this._rusakCd = (this._rusakCd || 0) - dt;
+    if (p.bentur && this._rusakCd <= 0) { Rusak.bentur(p, p.bentur); this._rusakCd = 0.1; }
     if (hitMax > 3) {
       if (this._hitCd <= 0 || this._hitCd == null) {
         AudioSys.crash(hitMax);
-        FX.sparks(p.x + Math.sin(p.h) * 2, (p.gy || 0) + 0.6, p.z + Math.cos(p.h) * 2, Math.min(14, Math.round(hitMax)));
+        if (p.bentur) { /* percikannya dari Rusak.bentur */ } else if (kontak) FX.sparks(kontak.x, (p.gy || 0) + 0.6, kontak.z, Math.min(14, Math.round(hitMax)));
+        else FX.sparks(p.x + Math.sin(p.h) * 2, (p.gy || 0) + 0.6, p.z + Math.cos(p.h) * 2, Math.min(14, Math.round(hitMax)));
         this._hitCd = 0.25;
         if (hitMax > 6) Race.driftCrash();
       }
@@ -557,7 +578,7 @@ const Game = {
     });
     // nitro isi ulang
     if (!racing) { if (!p.nitroOn) p.nitro = Math.min(p.stats.nitroCap, p.nitro + dt * 0.12); } else if (!p.nitroOn && Race.ev.type !== 'drag') p.nitro = Math.min(p.stats.nitroCap, p.nitro + dt * 0.03);
-    FX.update(dt);
+    FX.update(dt); Rusak.update(dt, p);
     // audio
     AudioSys.updateCar({ rpm: p.rpm, throttle: p.inp.throttle, on: true, skid: (p.slip > 12 && p.speed > 6) ? (p.slip - 12) / 40 : (p.inp.handbrake && p.speed > 5 ? 0.5 : 0), nitro: p.nitroOn, speed: p.speed });
     if (racing && Race.ai.length) {
@@ -678,7 +699,8 @@ const Game = {
   },
 };
 
-Game.init(); // skrip ini dimuat paling akhir (defer): semua modul layar awal sudah ada
+// Skrip ini dimuat paling akhir (defer): semua modul layar awal sudah ada. Gambar sampul & tombol ditampilkan dulu, baru 3D dinyalakan.
+{ let sudah = false; const mulai = () => { if (!sudah) { sudah = true; Game.init(); } }; requestAnimationFrame(() => setTimeout(mulai, 0)); setTimeout(mulai, 120); }
 window.addEventListener('beforeunload', () => { if (DB.data && !DB.isGuest) DB.save(true); });
 // tab ditutup → hentikan semua suara; tab disembunyikan → jeda suara & permainan
 window.addEventListener('pagehide', () => AudioSys.shutdown());

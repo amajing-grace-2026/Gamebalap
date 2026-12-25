@@ -297,6 +297,7 @@ const Nyata = {
     return g;
   },
   trees(W, scene, list, dark, shadows) {
+    list.forEach((t, i) => { const z = (t[4] || 0.85) * (0.85 + (((i >> 1) * 37) % 10) / 28); if (z > 0.35) W.batang(t[0], t[2], 0.25 * z, 'pohon'); });
     const low = World.quality === 'low', mat = this.leafMat(dark), Y = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
     [11, 29].forEach((seed, v) => {
       const L = list.filter((t, i) => i % 2 === v);
@@ -435,6 +436,7 @@ const Nyata = {
         });
       }
     });
+    poles.forEach((o) => W.batang(o.x, o.z, 0.17, 'tiang'));
     const mat = new THREE.LineBasicMaterial({ color: new THREE.Color(0x15161a) });
     cells.forEach((L) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(L, 3)); W._addTile(new THREE.LineSegments(g, mat), { max: 260 }); });
     const pg = new THREE.CylinderGeometry(0.1, 0.17, 9.4, 8).translate(0, 4.3, 0), arm = new THREE.BoxGeometry(0.1, 0.12, 1.7).translate(0, 8.6, 0), box = new THREE.CylinderGeometry(0.2, 0.2, 0.5, 8).rotateZ(Math.PI / 2).translate(0.25, 6.9, 0);
@@ -581,14 +583,14 @@ Nyata.Cyber = {
     yield;
     // ===== taman sudut: papan reklame, tiang bergerombol dengan gulungan kabel, rambu, lampu lalu lintas
     const cx = -112.2, cz = 2338.6;
-    [[0, 0, 10.5], [0.7, 0.5, 9.6], [1.3, -0.3, 10], [-0.6, 0.7, 9], [0.4, -0.8, 8.6]].forEach(([dx, dz, h], i) => { g.geo(i % 2 ? 'grey' : 'dark', new THREE.CylinderGeometry(0.09, 0.14, h, 7), cx + dx, 22.6 + h / 2, cz + dz); });
+    [[0, 0, 10.5], [0.7, 0.5, 9.6], [1.3, -0.3, 10], [-0.6, 0.7, 9], [0.4, -0.8, 8.6]].forEach(([dx, dz, h], i) => { W.batang(cx + dx, cz + dz, 0.14, 'tiang'); g.geo(i % 2 ? 'grey' : 'dark', new THREE.CylinderGeometry(0.09, 0.14, h, 7), cx + dx, 22.6 + h / 2, cz + dz); });
     for (let i = 0; i < 6; i++) g.geo('dark', new THREE.TorusGeometry(0.42, 0.07, 5, 14).rotateY(0.6 + i * 0.7), cx + (i % 3) * 0.6, 28.2 + (i * 0.63) % 2.6, cz + (i % 2) * 0.5 - 0.2);
     yield;
     { const bx = -121, bz = 2337.4, c = Tex.canvas(1024, 512), q = c.getContext('2d'), gr = q.createLinearGradient(0, 0, 1024, 512); gr.addColorStop(0, '#0e3f7e'); gr.addColorStop(1, '#2f86c9'); q.fillStyle = gr; q.fillRect(0, 0, 1024, 512); q.fillStyle = 'rgba(255,255,255,0.12)'; q.beginPath(); q.moveTo(0, 512); q.lineTo(420, 0); q.lineTo(620, 0); q.lineTo(200, 512); q.fill(); q.fillStyle = '#fff'; q.font = '900 120px "Arial Black", Arial'; q.textAlign = 'center'; q.fillText('NEON RUSH', 512, 230, 960); q.font = 'bold 60px Arial'; q.fillText('Balapan Kota Malang', 512, 330); q.fillStyle = '#ffd84a'; q.font = 'bold 44px Arial'; q.fillText('Amajing Labs', 512, 430);
       const t = Tex.make(c); t.anisotropy = 4; mats.ad = new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, color: lin(0xe8e8e8), emissive: 0xffffff, emissiveMap: t, emissiveIntensity: night ? 0.8 : 0 });
       const b = new THREE.BoxGeometry(9.5, 4.75, 0.12).rotateY(0.72); g.geo('ad', b, bx, 33.4, bz); g.box('dark', bx - 0.15, 30.9, bz - 0.15, 9.8, 5.0, 0.2, 0.72); [-3, 3].forEach((d) => g.geo('metal', new THREE.CylinderGeometry(0.22, 0.25, 9, 8), bx + Math.cos(0.72) * d - 0.3, 26.4, bz - Math.sin(0.72) * d - 0.3)); }
     yield;
-    { const x = -110.6, z = 2341.2; g.geo('metal', new THREE.CylinderGeometry(0.07, 0.09, 4.6, 8), x, 25.2, z); g.box('dark', x + 0.05, 26.3, z, 0.34, 1.1, 0.3, 0.2); ['#e0261c', '#4a3a10', '#143a1c'].forEach((h, i) => { mats['tl' + i] = new THREE.MeshBasicMaterial({ color: new THREE.Color(h).convertSRGBToLinear() }); g.geo('tl' + i, new THREE.SphereGeometry(0.11, 8, 6), x + 0.02, 27.2 - i * 0.33, z + 0.17); }); mats.zebra = std({ color: lin(0x1c5fb8), roughness: 0.5 }); g.geo('zebra', new THREE.BoxGeometry(0.6, 0.6, 0.04), x - 1.1, 25, z + 0.1); g.box('metal', x - 1.1, 22.7, z, 0.06, 2.6, 0.06); }
+    { const x = -110.6, z = 2341.2; W.batang(x, z, 0.09, 'tiang'); g.geo('metal', new THREE.CylinderGeometry(0.07, 0.09, 4.6, 8), x, 25.2, z); g.box('dark', x + 0.05, 26.3, z, 0.34, 1.1, 0.3, 0.2); ['#e0261c', '#4a3a10', '#143a1c'].forEach((h, i) => { mats['tl' + i] = new THREE.MeshBasicMaterial({ color: new THREE.Color(h).convertSRGBToLinear() }); g.geo('tl' + i, new THREE.SphereGeometry(0.11, 8, 6), x + 0.02, 27.2 - i * 0.33, z + 0.17); }); mats.zebra = std({ color: lin(0x1c5fb8), roughness: 0.5 }); g.geo('zebra', new THREE.BoxGeometry(0.6, 0.6, 0.04), x - 1.1, 25, z + 0.1); g.box('metal', x - 1.1, 22.7, z, 0.06, 2.6, 0.06); }
 
     yield;
     // ---- jadikan mesh & daftarkan ke pemuat bertahap

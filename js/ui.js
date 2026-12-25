@@ -279,7 +279,7 @@ const UI = {
   },
   countdown(v) {
     const c = this.el.countdown;
-    c.textContent = v;
+    c.textContent = v; c.classList.toggle('kata', String(v).length > 3);
     c.style.color = v === 'GO!' ? '#7cff00' : '#fff';
     c.classList.remove('go'); void c.offsetWidth; c.classList.add('go');
   },

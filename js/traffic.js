@@ -6,8 +6,10 @@ const Traffic = {
   COLORS: ['#9aa3ad', '#f2f2f2', '#2b2f36', '#4a0d1a', '#0d3b2e', '#6b5a3e', '#1d2c4d', '#c9c2a8', '#d9b400', '#3c3c44'],
 };
 
-/* ---------------- tabrakan mobil vs mobil ---------------- */
-function collideCars(a, b, bKinematic) {
+/* ---------------- tabrakan mobil vs mobil ----------------
+   ba = bagian benturan yang ditanggung a (0..1); sisanya ditanggung b. 0,5 = setara, kecil = a menang.
+   b.sentuh & b.kontak diisi untuk efek (titik sentuh, arah dorong ke b). */
+function collideCars(a, b, ba = 0.5) {
   let maxV = 0;
   const afx = Math.sin(a.h), afz = Math.cos(a.h);
   const bfx = Math.sin(b.h), bfz = Math.cos(b.h);
@@ -21,22 +23,17 @@ function collideCars(a, b, bKinematic) {
       const minD = a.cRad + b.cRad;
       if (d < minD && d > 1e-4) {
         const nx = dx / d, nz = dz / d, pen = minD - d;
-        if (bKinematic) { a.x += nx * pen; a.z += nz * pen; } else {
-          a.x += nx * pen / 2; a.z += nz * pen / 2; b.x -= nx * pen / 2; b.z -= nz * pen / 2;
-        }
+        const bb = 1 - ba;
+        a.x += nx * pen * ba; a.z += nz * pen * ba; b.x -= nx * pen * bb; b.z -= nz * pen * bb;
+        b.sentuh = true;
         const vn = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
         if (vn < 0) {
           const e = 0.35;
-          if (bKinematic) {
-            const j = -(1 + e) * vn;
-            a.vx += j * nx; a.vz += j * nz;
-          } else {
-            const j = -(1 + e) * vn / 2;
-            a.vx += j * nx; a.vz += j * nz; b.vx -= j * nx; b.vz -= j * nz;
-            if (b.w !== undefined) b.w += (bfx * nz - bfz * nx) * kb * 0.08 * -vn;
-          }
-          if (a.w !== undefined) a.w += (afx * nz - afz * nx) * ka * 0.08 * -vn;
-          maxV = Math.max(maxV, -vn);
+          const j = -(1 + e) * vn;
+          a.vx += j * ba * nx; a.vz += j * ba * nz; b.vx -= j * bb * nx; b.vz -= j * bb * nz;
+          if (b.w !== undefined) b.w += (bfx * nz - bfz * nx) * kb * 0.16 * bb * -vn;
+          if (a.w !== undefined) a.w += (afx * nz - afz * nx) * ka * 0.16 * ba * -vn;
+          if (-vn > maxV) { maxV = -vn; b.kontak = { x: bx + nx * b.cRad, z: bz + nz * b.cRad, nx: -nx, nz: -nz }; }
         }
       }
     }
@@ -63,11 +60,11 @@ const FX = {
     }
     this.next = 0; this.nextSpark = this.nSmoke;
   },
-  smoke(x, z, amount, tint) {
+  smoke(x, z, amount, tint, y = 0.4) {
     if (!this.pool.length) return;
     const p = this.pool[this.next];
     this.next = this.next + 1 >= this.nSmoke ? 0 : this.next + 1;
-    p.s.position.set(x + U.rand(-0.3, 0.3), 0.4 + World.heightAt(x, z), z + U.rand(-0.3, 0.3));
+    p.s.position.set(x + U.rand(-0.3, 0.3), y + World.heightAt(x, z), z + U.rand(-0.3, 0.3));
     p.vx = U.rand(-0.8, 0.8); p.vy = U.rand(0.6, 1.4); p.vz = U.rand(-0.8, 0.8);
     p.life = p.max = 1.2 + amount;
     p.size = 1.2 + amount;

@@ -202,6 +202,7 @@ input:focus, select:focus { border-color: var(--cyan); box-shadow: 0 0 0 2px rgb
 #banner b { display: block; font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: clamp(34px, 7vw, 72px); color: #fff; text-shadow: 0 0 22px var(--pink), 0 0 50px var(--pink); }
 #banner small { font-family: 'Orbitron', sans-serif; font-size: 20px; color: var(--cyan); }
 #countdown { position: absolute; top: 30%; left: 0; right: 0; text-align: center; font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 130px; color: #fff; text-shadow: 0 0 30px var(--cyan); opacity: 0; }
+#countdown.kata { font-size: min(130px, 13vw, 26vh); }
 #countdown.go { animation: cd 0.9s ease-out; }
 #pop { position: absolute; top: 58%; left: 0; right: 0; text-align: center; font-family: 'Orbitron', sans-serif; font-weight: 900; font-size: 30px; opacity: 0; }
 #pop.go { animation: popt 1.4s ease-out; }

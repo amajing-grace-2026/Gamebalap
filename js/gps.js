@@ -265,8 +265,8 @@ const GPS = {
     x.clearRect(0, 0, 64, 128);
     x.fillStyle = 'rgba(255,176,0,0.28)'; x.fillRect(0, 0, 64, 128);
     x.fillStyle = '#ffd54a';
-    // chevron menghadap +v (arah maju)
-    x.beginPath(); x.moveTo(8, 40); x.lineTo(32, 96); x.lineTo(56, 40); x.lineTo(44, 40); x.lineTo(32, 70); x.lineTo(20, 40); x.closePath(); x.fill();
+    // chevron menghadap +v (arah maju). Atas kanvas = v besar (gambar dibalik WebGL), jadi ujungnya di ATAS
+    x.beginPath(); x.moveTo(8, 88); x.lineTo(32, 32); x.lineTo(56, 88); x.lineTo(44, 88); x.lineTo(32, 58); x.lineTo(20, 88); x.closePath(); x.fill();
     const t = new THREE.CanvasTexture(c);
     t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.RepeatWrapping;
     this._texC = t;

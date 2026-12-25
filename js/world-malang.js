@@ -460,8 +460,24 @@ const MalangWorld = {
     }
     return false;
   },
+  // batang pohon & tiang: lingkaran kecil per petak 16 m. Hanya untuk benda yang meminta (o.batang): mobil pemain & kendaraan
+  // yang terpental, bukan kamera atau lawan balap. Yang ternyata berdiri di aspal diabaikan supaya tak jadi tembok gaib.
+  batang(x, z, r, benda) {
+    const kunci = (Math.round(x * 4) + 40000) * 100000 + Math.round(z * 4) + 40000, S = this._btk || (this._btk = new Set()), M = this._bt || (this._bt = new Map());
+    if (S.has(kunci)) return; S.add(kunci);
+    const b = { x, z, r, benda, ok: 0 }, R = r + 1.6;
+    for (let i = Math.floor((x - R) / 16); i <= Math.floor((x + R) / 16); i++) for (let j = Math.floor((z - R) / 16); j <= Math.floor((z + R) / 16); j++) { const k = i * 100003 + j, L = M.get(k); if (L) L.push(b); else M.set(k, [b]); }
+  },
   collide(o) {
     let hit = 0;
+    const T = o.batang && this._bt && this._bt.get(Math.floor(o.x / 16) * 100003 + Math.floor(o.z / 16));
+    if (T) for (let i = 0; i < T.length; i++) {
+      const b = T[i], dx = o.x - b.x, dz = o.z - b.z, R = o.radius + b.r;
+      if (b.ok < 0 || dx * dx + dz * dz >= R * R) continue;
+      if (!b.ok) { b.ok = this._otherRoad(b.x, b.z, null) ? -1 : 1; if (b.ok < 0) continue; }
+      const d = Math.hypot(dx, dz) || 1e-6, h = World._resolve(o, dx / d, dz / d, R - d);
+      if (h > hit) { hit = h; o.benda = b.benda; }
+    }
     const L = this.sel(Math.floor(o.x / this.CELL), Math.floor(o.z / this.CELL));
     if (L) {
       for (let i = 0; i < L.length; i++) {
@@ -994,6 +1010,7 @@ const MalangWorld = {
     const base = (s) => [s.p[0] + s.nx * (s.hw + 0.9), s.p[1] - 0.3, s.p[2] + s.nz * (s.hw + 0.9)];
     this._tiled(scene, new THREE.CylinderGeometry(0.09, 0.13, 8, 6).translate(0, 4, 0), World.metalMat || new THREE.MeshStandardMaterial({ color: 0x55565c, roughness: 0.6, metalness: 0.5 }), n,
       (i, m) => { const [x, y, z] = base(spots[i]); m.makeTranslation(x, y, z); }, { cast: this.shadows, max: 450 });
+    spots.forEach((s) => { const b = base(s); this.batang(b[0], b[2], 0.13, 'tiang'); });
     this._tiled(scene, new THREE.BoxGeometry(0.35, 0.16, 1.6), new THREE.MeshBasicMaterial({ color: night || dusk ? 0xfff0c8 : 0xcfd3d8 }), n, (i, m) => {
       const s = spots[i], [x, y, z] = base(s);
       q.setFromAxisAngle(Y, Math.atan2(s.nx, s.nz));
@@ -1623,6 +1640,7 @@ const MalangTraffic = {
       c.dir = ln.r.oneway ? 1 : (Math.random() < 0.5 ? 1 : -1);
       c.s = Math.random() * ln.len;
       c.speed = c.cruise * 0.6; c.stun = 0;
+      c.lempar = c.rebah = c.lift = c.vyy = c.w = c.mentok = 0; c.pulih = c.jatuh = false; Rusak.lepas(c.mesh);
       const q = this._pose(c);
       c.x = q.x; c.z = q.z; c.h = Math.atan2(q.tx, q.tz);
       return true;
@@ -1646,7 +1664,7 @@ const MalangTraffic = {
         mesh, ud: mesh.userData, x: 0, z: 0, h: 0, vx: 0, vz: 0, y: null,
         speed: 0, cruise: model === 'bus' ? 11 : U.rand(12, 17), stun: 0, honk: 0,
         circles: sh.len > 6 ? [-1, 0, 1] : [-1, 1], cOff: sh.len / 2 - sh.wid / 2, cRad: sh.wid / 2 + 0.1,
-        wheelRot: 0, len: sh.len, wid: sh.wid,
+        wheelRot: 0, len: sh.len, wid: sh.wid, ba: sh.len > 6 ? 0.22 : 0.1,
       };
       if (!this._place(c, 60, 320)) { CarFactory.dispose(mesh); continue; }
       scene.add(mesh);
@@ -1655,7 +1673,7 @@ const MalangTraffic = {
     // sepeda motor: kendaraan terbanyak di Malang, berjalan agak ke kiri lajur
     for (let n = 0, m = Math.round(count * (World.quality === 'low' ? 0.8 : 1.4)); n < m; n++) {
       const mesh = Nyata.motorMesh(); mesh.rotation.order = 'YXZ';
-      const c = { mesh, ud: mesh.userData, x: 0, z: 0, h: 0, vx: 0, vz: 0, y: null, speed: 0, cruise: U.rand(9, 14), stun: 0, honk: 0, circles: [0], cOff: 0, cRad: 0.55, wheelRot: 0, len: 1.9, wid: 0.7, lat: U.rand(0.1, 1.5), motor: true };
+      const c = { mesh, ud: mesh.userData, x: 0, z: 0, h: 0, vx: 0, vz: 0, y: null, speed: 0, cruise: U.rand(9, 14), stun: 0, honk: 0, circles: [0], cOff: 0, cRad: 0.55, wheelRot: 0, len: 1.9, wid: 0.7, lat: U.rand(0.1, 1.5), motor: true, ba: 0.04 };
       if (!this._place(c, 25, 320)) continue;
       scene.add(mesh); this.cars.push(c);
     }
@@ -1663,6 +1681,54 @@ const MalangTraffic = {
   clear(scene) {
     this.cars.forEach((c) => { scene.remove(c.mesh); CarFactory.dispose(c.mesh); });
     this.cars = [];
+  },
+  // ditabrak pemain: lepas dari jalurnya, meluncur bebas; motor rebah
+  pentalkan(c, hv, p) {
+    if (!c.lempar) c.w = c.w || 0;
+    c.lempar = Math.max(c.lempar, hv > 1.5 ? (c.motor ? 3.6 : 2.6) : 1); c.speed = 0;
+    const v = Math.hypot(c.vx, c.vz); if (v > 30) { c.vx *= 30 / v; c.vz *= 30 / v; }
+    if (hv < 1.5) return;
+    if (c.motor && !c.jatuh) {
+      const s = (c.x - p.x) * Math.cos(p.h) - (c.z - p.z) * Math.sin(p.h) < 0 ? -1 : 1, d = Math.min(6, 2 + hv * 0.25); // ke samping, tidak terseret di depan mobil
+      c.vx += Math.cos(p.h) * s * d; c.vz -= Math.sin(p.h) * s * d; c.w = U.rand(-1, 1) * Math.min(6, hv * 0.4);
+      c.jatuh = true; c.sisi = Math.random() < 0.5 ? -1 : 1;
+    }
+    if (hv > 4) c.vyy = Math.max(c.vyy, Math.min(4.2, hv * (c.motor ? 0.2 : 0.09)));
+    if (hv > 4 && !(c.remuk > 0)) {
+      c.remuk = 0.4; const k = c.kontak, y = (c.y || 0) + 0.6;
+      Rusak.serpih(k.x, y, k.z, Math.min(9, 2 + Math.round(hv * 0.4)), ['cat', 'gelap', 'kaca'], c.vx, c.vz);
+      if (!c.motor) Rusak.penyok(c, k.x, k.z, k.nx, k.nz, U.clamp(hv * 0.016, 0.08, 0.32));
+    }
+  },
+  _terpental(c, dt) {
+    c.lempar -= dt; if (c.mentok > 0) c.mentok -= dt; if (c.remuk > 0) c.remuk -= dt;
+    const v = Math.hypot(c.vx, c.vz), f = (c.motor ? 9 : 8) * dt, k = v > f ? (v - f) / v : 0, n = Math.max(1, Math.ceil(v * dt / 0.5)), h = dt / n;
+    c.vx *= k; c.vz *= k; c.w *= Math.exp(-dt * (v < 1 ? 7 : 2));
+    for (let i = 0; i < n; i++) {
+      c.x += c.vx * h; c.z += c.vz * h; c.h += c.w * h;
+      const fx = Math.sin(c.h), fz = Math.cos(c.h);
+      for (const q of c.circles) {
+        const ox = c.x + fx * c.cOff * q, oz = c.z + fz * c.cOff * q, o = { x: ox, z: oz, vx: c.vx, vz: c.vz, radius: c.cRad, batang: true };
+        World.collide(o);
+        if (o.x !== ox || o.z !== oz) { c.x += o.x - ox; c.z += o.z - oz; c.vx = o.vx; c.vz = o.vz; c.mentok = 0.12; }
+      }
+    }
+    c.vyy -= 14 * dt; c.lift = Math.max(0, c.lift + c.vyy * dt); if (!c.lift && c.vyy < 0) c.vyy = 0;
+    if (c.jatuh) c.rebah += U.clamp(c.sisi * 1.4 - c.rebah, -5 * dt, 5 * dt);
+    if (c.lempar <= 0) {
+      if (v > 0.4) c.lempar = 0.2; else { // berhenti: cari titik terdekat di jalurnya, lalu jalan lagi pelan-pelan
+        const L = c.ln; let b = 1e9, s = 0;
+        for (let i = 0; i + 1 < L.pts.length; i++) { const A = L.pts[i], B = L.pts[i + 1], dx = B[0] - A[0], dz = B[2] - A[2], t = U.clamp(((c.x - A[0]) * dx + (c.z - A[2]) * dz) / (dx * dx + dz * dz || 1), 0, 1), d = Math.hypot(A[0] + dx * t - c.x, A[2] + dz * t - c.z); if (d < b) { b = d; s = L.cum[i] + (L.cum[i + 1] - L.cum[i]) * t; } }
+        c.s = c.dir > 0 ? s : L.len - s; c.lempar = 0; c.speed = 0; c.jatuh = false; c.pulih = true; c.stun = c.motor ? 1.4 : 0.8;
+      }
+    }
+    this._gambar(c, dt);
+  },
+  _gambar(c, dt) {
+    const g = MalangWorld.probe(c.x, c.z, c.h, c.len, c.wid);
+    c.y = c.y == null || Math.abs(g.y - c.y) > 3 ? g.y : c.y + (g.y - c.y) * Math.min(1, dt * 15);
+    c.mesh.position.set(c.x, c.y + c.lift + Math.abs(Math.sin(c.rebah)) * 0.24, c.z);
+    c.mesh.rotation.set(-g.pitch, c.h, g.roll + c.rebah);
   },
   update(dt, obstacles) {
     const cars = this.cars;
@@ -1675,6 +1741,9 @@ const MalangTraffic = {
       if (far) { this._place(far, 140, 320); far.y = null; }
     }
     for (const c of cars) {
+      if (c.honk > 0) c.honk -= dt;
+      if (c.lempar > 0) { this._terpental(c, dt); continue; }
+      if (c.rebah) { c.rebah *= Math.exp(-dt * 4); if (Math.abs(c.rebah) < 0.01) c.rebah = 0; } // motor berdiri lagi
       let target = c.cruise;
       if (c.stun > 0) { c.stun -= dt; target = 0; } else {
         const fx = Math.sin(c.h), fz = Math.cos(c.h);
@@ -1693,21 +1762,19 @@ const MalangTraffic = {
       while (c.s >= c.ln.len && guard++ < 4) { c.s -= c.ln.len; this._next(c); }
       const q = this._pose(c);
       // haluskan perpindahan lajur di simpang
-      const k = Math.min(1, dt * 6);
-      const jump = Math.hypot(q.x - c.x, q.z - c.z) > 25;
+      // sesudah terpental: kembali ke jalur sebanding lajunya, bukan bergeser menyamping di tempat
+      const jarak = Math.hypot(q.x - c.x, q.z - c.z), k = Math.min(1, dt * (c.pulih ? Math.min(6, c.speed * 0.22) : 6));
+      const jump = jarak > (c.pulih ? 60 : 25);
       c.x = jump ? q.x : c.x + (q.x - c.x) * k + q.tx * c.speed * dt * (1 - k);
       c.z = jump ? q.z : c.z + (q.z - c.z) * k + q.tz * c.speed * dt * (1 - k);
       const th = Math.atan2(q.tx, q.tz);
-      c.h = jump ? th : c.h + U.angDiff(c.h, th) * Math.min(1, dt * 7);
+      c.h = jump ? th : c.h + U.angDiff(c.h, th) * Math.min(1, dt * (c.pulih ? Math.min(7, c.speed * 0.6) : 7));
+      if (c.pulih && jarak < 0.6 && Math.abs(U.angDiff(c.h, th)) < 0.1) c.pulih = false;
       c.vx = Math.sin(c.h) * c.speed; c.vz = Math.cos(c.h) * c.speed;
-      const g = MalangWorld.probe(c.x, c.z, c.h, c.len, c.wid);
-      c.y = c.y == null || Math.abs(g.y - c.y) > 3 ? g.y : c.y + (g.y - c.y) * Math.min(1, dt * 15);
-      c.mesh.position.set(c.x, c.y, c.z);
-      c.mesh.rotation.set(-g.pitch, c.h, g.roll);
+      this._gambar(c, dt);
       c.wheelRot += (c.speed / c.ud.wr) * dt;
       c.ud.wheels.forEach((w) => { w.spin.rotation.x = c.wheelRot; });
       c.ud.tailMat.color.setHex(target < c.speed - 0.5 ? 0xff1030 : 0x8a0010);
-      if (c.honk > 0) c.honk -= dt;
     }
   },
 };

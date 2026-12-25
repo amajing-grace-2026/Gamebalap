@@ -846,6 +846,7 @@ const CarFactory = {
   },
 
   dispose(obj) {
+    if (typeof Rusak !== 'undefined') Rusak.lepas(obj);
     const S = this.shared();
     obj.traverse((o) => {
       if (o.isMesh) {
@@ -1075,8 +1076,9 @@ class Vehicle {
     const fx = Math.sin(this.h), fz = Math.cos(this.h);
     for (const k of this.circles) {
       const ox = this.x + fx * this.cOff * k, oz = this.z + fz * this.cOff * k;
-      const o = { x: ox, z: oz, vx: this.vx, vz: this.vz, radius: this.cRad };
+      const o = { x: ox, z: oz, vx: this.vx, vz: this.vz, radius: this.cRad, batang: this.isPlayer };
       const hit = World.collide(o);
+      if (this.isPlayer && hit > 3 && o.nx !== undefined && (!this.bentur || hit > this.bentur.hit)) this.bentur = { hit, x: o.x - o.nx * o.radius, z: o.z - o.nz * o.radius, nx: o.nx, nz: o.nz, benda: o.benda };
       if (hit > 0 || o.x !== ox || o.z !== oz) {
         this.x += o.x - ox; this.z += o.z - oz;
         this.vx = o.vx; this.vz = o.vz;
