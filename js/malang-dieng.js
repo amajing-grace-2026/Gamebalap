@@ -111,7 +111,10 @@ Nyata.Dieng = {
   },
 
   build(W, scene, dark, shadows, night, tint) {
-    if (!this.on) return;
+    if (this.on) [['dieng-barat', -330, -92, 2285, 2440, 0], ['dieng-timur', -92, 180, 2290, 2350, 1]].forEach(([k, a, b, c, d, t]) => W._kawasan(k, a, b, c, d, () => this._isi(W, scene, dark, shadows, night, tint, t)));
+  },
+  // timur: 0 = simpang, Terusan Dieng & City Point; 1 = taman median Jl. Raya Dieng
+  *_isi(W, scene, dark, shadows, night, tint, timur) {
     const N = Nyata, Cy = N.Cyber, low = World.quality === 'low', g = Cy.G(), lin = (h) => new THREE.Color(h).convertSRGBToLinear().multiplyScalar(dark), R = U.rng(31);
     const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ side: THREE.DoubleSide, roughness: 0.88 }, o)), nm = (n, m, k) => (low ? {} : { normalMap: N.rep(n + '_n', m), normalScale: new THREE.Vector2(k, k) });
     const cv = (w, h, f) => { const c = Tex.canvas(w, h), q = c.getContext('2d'); f(q, w, h); const t = Tex.make(c, true); t.anisotropy = low ? 1 : 4; return t; };
@@ -149,8 +152,9 @@ Nyata.Dieng = {
     // papan/tulisan: L & Rr = kiri & kanan dari sudut pembaca
     const sign = (key, w, h, draw, L, Rr, y0, y1, cut, glow) => { const c = Tex.canvas(w, h); draw(c.getContext('2d'), w, h); const t = Tex.make(c); t.anisotropy = 4; mats[key] = std({ map: t, alphaTest: cut ? 0.4 : 0, color: lin(0xf0f0f0), emissive: 0xffffff, emissiveMap: t, emissiveIntensity: night ? glow || 0.8 : 0, roughness: 0.6 }); q4(key, [L[0], y0, L[1]], [Rr[0], y0, Rr[1]], [Rr[0], y1, Rr[1]], [L[0], y1, L[1]], [0, 0], [1, 0], [1, 1], [0, 1]); };
 
+    yield;
     // ===== bidang aspal simpang + sudut trotoar membulat
-    {
+    if (!timur) {
       const O = []; this.cor.forEach((c, i) => O.push(...(i % 2 ? c.arc.slice().reverse() : c.arc)));
       const cx = O.reduce((s, p) => s + p[0], 0) / O.length, cz = O.reduce((s, p) => s + p[1], 0) / O.length; O.sort((a, b) => Math.atan2(a[1] - cz, a[0] - cx) - Math.atan2(b[1] - cz, b[0] - cx));
       const cutX = (x) => { let a = 1e9, b = -1e9; O.forEach((p, i) => { const q = O[(i + 1) % O.length]; if ((p[0] - x) * (q[0] - x) <= 0 && p[0] !== q[0]) { const z = p[1] + (q[1] - p[1]) * (x - p[0]) / (q[0] - p[0]); a = Math.min(a, z); b = Math.max(b, z); } }); return [a, b]; };
@@ -163,13 +167,16 @@ Nyata.Dieng = {
       // garis henti
       [[-76.6, 2331.3, 6.6, 0], [-112.6, 2309.4, 6.6, 0]].forEach(([x, z, w]) => { for (let k = 0; k < 3; k++) { const a = z - w / 2 + k * 2.25, y = (p) => this.yAt(x, p) + 0.115; flat('garis', [x - 0.16, y(a), a], [x + 0.16, y(a), a], [x + 0.16, y(a + 2), a + 2], [x - 0.16, y(a + 2), a + 2]); } });
     }
+    yield;
     // ===== taman median
     const bush = [], row = (F, l, st, h, wd, tp, y) => { for (let d = 0; d < l; d += st) { const p = F(d); if (p) bush.push([p[0] + (R() - 0.5) * wd, y != null ? y : p[1], p[2] + (R() - 0.5) * wd, h * (0.82 + R() * 0.4), tp]); } };
-    this.meds.forEach((m, mi) => {
+    for (let mi = 0; mi < this.meds.length; mi++) {
+      const m = this.meds[mi]; if ((mi > 2) !== !!timur) continue; yield;
       const L = m.x0 - m.x1, E = mi > 2, rN = 6, xs = [0, 0.12, 0.4, 1, 2, 3.5, 5, rN]; for (let d = rN + 3; d < L - rN; d += 3) xs.push(d); [rN, 5, 3.5, 2, 1, 0.4, 0.12, 0].forEach((d) => xs.push(L - d));
       const st = xs.map((d) => { const x = m.x0 - d, a = this.on1(m.N, x), b = this.on1(m.S, x), e = Math.min(d, L - d), k = e >= rN ? 1 : Math.sqrt(1 - Math.pow((rN - e) / rN, 2)), z0 = a[0] + this.HW, z1 = b[0] - this.HW, c = (z0 + z1) / 2, w = (z1 - z0) / 2 * k; return { x, d, c, w, z0, z1, yn: a[1] + 0.03, ys: b[1] + 0.03 }; });
       let v = 0;
       for (let i = 0; i + 1 < st.length; i++) {
+        if (i % 12 === 11) yield;
         const a = st[i], b = st[i + 1], l = Math.hypot(b.x - a.x, b.w - a.w) / 2, H = m.h, wi = (s) => Math.max(0, s.w - 0.28), yc = (s) => (s.yn + s.ys) / 2 + H + 0.1;
         [[-1, 'yn'], [1, 'ys']].forEach(([sd, yk]) => {
           const A = a.c + sd * a.w, B = b.c + sd * b.w, Ai = a.c + sd * wi(a), Bi = b.c + sd * wi(b), ya = a[yk], yb = b[yk];
@@ -188,14 +195,17 @@ Nyata.Dieng = {
         let pp = null; for (let d = -2; d <= U0 + 2; d += 2.5) { const x = m.x0 - rN - d, z = this.midZ(x) + Math.sin(d / 14) * 1.7, y = this.yAt(x, z) + m.h + 0.13; if (pp) flat('pave', [pp[0], pp[1], pp[2] - 0.8], [x, y, z - 0.8], [x, y, z + 0.8], [pp[0], pp[1], pp[2] + 0.8]); pp = [x, y, z]; }
         for (let d = 10; d < U0 - 8; d += 34) { const x = m.x0 - rN - d, z = this.midZ(x) + 3.2, y = this.yAt(x, z) + m.h; [[-1.1, -0.9], [1.1, -0.9], [1.1, 0.9], [-1.1, 0.9]].forEach(([i, j]) => g.box('white', x + i, y, z + j, 0.09, 2.2, 0.09)); [-0.9, 0.9].forEach((j) => g.box('white', x, y + 2.15, z + j, 2.4, 0.09, 0.09)); g.box('grey', x, y, z, 1.8, 0.42, 0.5); } // gazebo pipa putih + bangku
       } else { row(pos(-1.3), U0, 1.5, 0.75, 0.6, mi ? 0 : 1); if (mi) row(pos(1.3), U0, 1.5, 0.75, 0.6, 0); for (let d = 4; d < U0; d += 9) row(pos(4.5), 0.1, 1, 1.3, 0.3, 2 * (d % 2)); }
-    });
+    }
     // celah putar balik di antara taman
-    [[-202, -216], [-259, -272.5], [107.5, 92.5]].forEach(([a, b]) => { const E = a > -95; for (let x = a; x > b; x -= 2) { const f = (e, L, o) => { const q = this.on1(L, e); return [e, q[1] + 0.045, q[0] + o]; }, S = E ? this.S2 : this.S, M = E ? this.N2 : this.N, y = Math.max(b, x - 2); flat('asp', f(x, M, 3.3), f(y, M, 3.3), f(y, S, -3.3), f(x, S, -3.3)); } });
+    [[-202, -216], [-259, -272.5], [107.5, 92.5]].filter(([a]) => a > -95 === !!timur).forEach(([a, b]) => { const E = a > -95; for (let x = a; x > b; x -= 2) { const f = (e, L, o) => { const q = this.on1(L, e); return [e, q[1] + 0.045, q[0] + o]; }, S = E ? this.S2 : this.S, M = E ? this.N2 : this.N, y = Math.max(b, x - 2); flat('asp', f(x, M, 3.3), f(y, M, 3.3), f(y, S, -3.3), f(x, S, -3.3)); } });
+    if (!timur) {
+    yield;
     { // kolam taman
       const [px, a, b] = this.POOL, pz = this.midZ(px), y = this.yAt(px, pz) + 0.42, el = (k) => { const L = []; for (let i = 0; i <= 32; i++) { const t = i / 32 * 6.28319, c = Math.cos(t), s = Math.sin(t); L.push([px + Math.sign(c) * Math.pow(Math.abs(c), 0.6) * (a - k), pz + Math.sign(s) * Math.pow(Math.abs(s), 0.6) * (b - k)]); } return L; };
       g.wall('grey', el(0), y - 0.4, y + 0.38); g.strip('pave', el(0), el(0.32), y + 0.38); g.wall('grey', el(0.32), y - 0.1, y + 0.38); g.cap('water', el(0.32).slice(0, -1), y + 0.12);
       row((d) => { const t = d; return [px + Math.cos(t) * (a + 1), y, pz + Math.sin(t) * (b + 0.9)]; }, 6.28, 0.22, 0.6, 0.2, 1);
     }
+    yield;
     { // candi kecil dari batu andesit di taman
       const [cx, cz] = this.CANDI, y = this.yAt(cx, cz) + 0.35, r = 0.05; g.box('pave', cx, y, cz, 8.8, 0.32, 6); g.box('pave', cx, y + 0.32, cz, 7, 0.3, 4.9); g.box('andesit', cx, y + 0.62, cz, 4, 0.5, 3.6, r); g.box('andesit', cx, y + 1.12, cz, 3.3, 0.35, 3, r); g.box('andesit', cx, y + 1.47, cz, 2.5, 2.3, 2.3, r);
       [[1.2, 0], [-1.2, 0]].forEach(([dx]) => g.box('andesit', cx + dx, y + 1.47, cz, 0.34, 2.3, 2.5, r)); g.box('dark', cx, y + 1.5, cz, 1.05, 1.75, 2.36, r); g.box('dark', cx, y + 1.5, cz, 2.56, 1.4, 0.8, r); g.box('andesit', cx, y + 3.25, cz, 1.5, 0.3, 2.6, r);
@@ -203,19 +213,26 @@ Nyata.Dieng = {
       let yy = y + 4.21, k = 3.0; for (let i = 0; i < 7; i++) { const h = 0.44 - i * 0.02; g.box('andesit', cx, yy, cz, k, h, k * 0.93, r); if (i < 5) [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([p, q]) => g.box('andesit', cx + p * k * 0.47, yy + h, cz + q * k * 0.44, 0.2, 0.3, 0.2, r)); yy += h; k *= 0.79; } g.geo('andesit', new THREE.SphereGeometry(0.24, 8, 6), cx, yy + 0.12, cz);
       [[-5.4, -3.6], [5.4, -3.6], [-5.4, 3.6], [5.4, 3.6]].forEach(([p, q]) => { g.box('grey', cx + p, y - 0.1, cz + q, 0.36, 2.5, 0.36); g.box('andesit', cx + p, y + 2.4, cz + q, 0.56, 0.18, 0.56); g.box('andesit', cx + p, y + 2.58, cz + q, 0.42, 0.5, 0.42); });
     }
+    yield;
     // ===== sisi utara: pagar seng, papan reklame sudut, tiang lampu lalu lintas
+    yield;
     { const L = []; for (let x = -117; x >= -166; x -= 7) L.push([x, 2300.5 + (x % 2) * 0.05]); let u = 0; for (let i = 0; i + 1 < L.length; i++) { const a = L[i], b = L[i + 1], ya = this.yN(a[0]) - 0.3, yb = this.yN(b[0]) - 0.3; g.quad('seng', [a[0], ya, a[1]], [b[0], yb, b[1]], [b[0], yb + 2.7, b[1]], [a[0], ya + 2.7, a[1]], 7, 2.7, u, 0); g.box('metal', a[0], ya, a[1] - 0.08, 0.07, 2.9, 0.07); u += 7; }
       for (let x = -170; x >= -298; x -= 8) { const y = this.yN(x), z = this.on1(this.N, x)[0] - 9.4; g.box('white', x - 4, y - 0.4, z, 8, 1.5, 0.18); g.box('grey', x - 4, y + 1.1, z, 8.1, 0.12, 0.3); g.box('white', x, y - 0.4, z, 0.4, 2.2, 0.4); } }
+    yield;
     { const bx = -111, bz = 2294.6, y = this.yN(bx), c = Math.cos(0.75), s = Math.sin(0.75), w = 5.4, L = [bx - c * w, bz + s * w], Q = [bx + c * w, bz - s * w], o = 0.14, nx = s, nz = c; // menghadap simpang (tenggara)
       sign('ad2', 1024, 480, (q, W1, H1) => { const gr = q.createLinearGradient(0, 0, 0, H1); gr.addColorStop(0, '#f3e3bd'); gr.addColorStop(1, '#dcb568'); q.fillStyle = gr; q.fillRect(0, 0, W1, H1); q.fillStyle = '#3d6b3a'; q.beginPath(); q.moveTo(0, 480); q.lineTo(230, 250); q.lineTo(380, 370); q.lineTo(560, 210); q.lineTo(1024, 480); q.fill(); q.fillStyle = '#9c1f1a'; q.font = '900 118px "Arial Black", Arial'; q.textAlign = 'center'; q.fillText('KOTA MALANG', 512, 150, 940); q.fillStyle = '#3a2412'; q.font = 'bold 50px Arial'; q.fillText('Kota Bunga  •  Kota Pendidikan', 512, 222, 900); }, [L[0] + nx * o, L[1] + nz * o], [Q[0] + nx * o, Q[1] + nz * o], y + 7.2, y + 12.3);
       g.box('dark', bx, y + 7, bz, w * 2 + 0.3, 5.5, 0.2, 0.75); [-3, 3].forEach((d) => g.geo('dark', new THREE.CylinderGeometry(0.24, 0.28, 8, 8), bx + c * d, y + 3.6, bz - s * d)); }
     [[this.cor[0], 0], [this.cor[1], 1], [this.cor[3], 2]].forEach(([c, i]) => { const x = c.K[0] + (c.C[0] - c.K[0]) * 0.52, z = c.K[1] + (c.C[1] - c.K[1]) * 0.52, y = this.plateY(x, z) + 0.2; g.geo('kuning', new THREE.CylinderGeometry(0.08, 0.1, 4.4, 8), x, y + 2.2, z); g.box('dark', x, y + 3.3, z, 0.36, 1.1, 0.36, i); g.box('kuning', x, y, z, 0.3, 0.6, 0.3); ['#e0261c', '#4a3a10', '#143a1c'].forEach((h, k) => { const key = 'tm' + k; mats[key] = mats[key] || new THREE.MeshBasicMaterial({ color: new THREE.Color(h).convertSRGBToLinear() }); g.geo(key, new THREE.SphereGeometry(0.2, 8, 6), x, y + 4.18 - k * 0.33, z); }); });
 
+    yield;
     // ===== teras hijau di depan sayap Dieng Cyber Mall
+    yield;
     { const a = -128, b = -176, F = Cy.F; let u = 0; for (let x = a; x > b; x -= 6) { const x2 = Math.max(b, x - 6), y = this.yS(x) - 0.4, y2 = this.yS(x2) - 0.4, z = 2337.5; g.quad('stone', [x, y, z], [x2, y2, z], [x2, 24.1, z], [x, 24.1, z], x - x2, 1.4, u, 0); flat('soil', [x, 24.05, z], [x2, 24.05, z], [x2, 24.2, 2341.3], [x, 24.2, 2341.3]); u += 6; } g.wall('stone', [[-146, 2341], [-172, 2343.6], [-176, 2352]], 22, F); g.wall('stone', [[a, 2337.5], [a, 2341.3]], 22.4, 24.1); g.wall('stone', [[b, 2337.5], [b, 2343.6]], 22.4, 24.1); g.cap('pave', [[-146, 2341], [-172, 2343.6], [-176, 2352], [-172, 2347], [-149, 2348.5]], F - 0.04);
       row((d) => [a - 1 - d, 24, 2339.3], 46, 0.85, 1.15, 0.5, 0); row((d) => [a - 1 - d, 24, 2338.1], 46, 0.8, 0.7, 0.2, 1); }
 
+    yield;
     // ===== MALANG CITY POINT
+    yield;
     {
       const y = 21.75, X0 = -212, X1 = -279, Z = 2343, zz = (x) => this.on1(this.S, x)[0];
       let p = null; for (let x = -194; x >= -300; x -= 6) { const yy = this.yS(x) + 0.02, z = zz(x) + 9.6; if (p) { flat('asp', [p[0], p[1], p[2]], [x, yy, z], [x, yy, Z + 1], [p[0], p[1], Z + 1]); g.quad('grey', [p[0], p[1] - 0.2, p[2]], [x, yy - 0.2, z], [x, yy + 0.16, z], [p[0], p[1] + 0.16, p[2]], 6, 0.4); } p = [x, yy, z]; }
@@ -235,16 +252,20 @@ Nyata.Dieng = {
       // rangka baja terbuka di antara dua mal
       for (let i = 0; i < 5; i++) { const h = y + 0.6 + i * 3.6; if (i) { g.box('dark', -202.5, h - 0.35, 2360.5, 15.6, 0.35, 39); for (let k = 0; k < 2; k++) g.box('metal', -202.5, h + 0.45 + k * 0.45, 2341.2, 15.4, 0.06, 0.06); } } for (let x = -209.6; x <= -195; x += 4.75) for (let z = 2341.6; z < 2381; z += 9.4) g.box('dark', x, y - 1, z, 0.34, 15.4, 0.34); g.box('grey', -202.5, y - 1, 2366, 13, 15, 26);
     }
+    yield;
     // ===== kabel melintang di simpang
+    yield;
     { const L = [], sp = (a, b, sag) => { let q = null; for (let i = 0; i <= 10; i++) { const t = i / 10, c = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]; if (q) L.push(...q, ...c); q = c; } }; [[30.6, 1.2], [30.9, 1.0], [29.4, 1.6], [29.2, 1.9], [29.0, 1.4]].forEach(([h, s], i) => { sp([-112.4 + i * 0.12, h + 1.1, 2338.4], [-105.5 + i * 0.12, h + 0.6, 2299], s); sp([-105.5, h + 0.6, 2299 + i * 0.12], [-79, h - 0.2, 2304 + i * 0.12], s * 0.8); }); g.geo('grey', new THREE.CylinderGeometry(0.12, 0.18, 9.6, 8), -105.5, 27.2, 2299); g.geo('grey', new THREE.CylinderGeometry(0.12, 0.18, 9.6, 8), -79, 26, 2304);
       const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(L, 3)); W._addTile(new THREE.LineSegments(q, new THREE.LineBasicMaterial({ color: 0x15161a })), { max: 260 }); }
 
+    }
+    N.milik(mats); if (timur) Object.keys(g.M).forEach((k) => { if (!g.M[k].p.length) delete g.M[k]; });
     // ---- jadikan mesh per petak 200 m supaya ikut dimuat bertahap
-    Object.keys(g.M).forEach((k) => {
+    for (const k of Object.keys(g.M)) { yield;
       const M = g.M[k], n = M.p.length / 9, cells = new Map();
       for (let i = 0; i < n; i++) { const c = Math.floor((M.p[i * 9] + M.p[i * 9 + 3] + M.p[i * 9 + 6]) / 3 / W.TILE); let L = cells.get(c); if (!L) cells.set(c, (L = { p: [], u: [] })); for (let e = 0; e < 9; e++) L.p.push(M.p[i * 9 + e]); for (let e = 0; e < 6; e++) L.u.push(M.u[i * 6 + e]); }
       cells.forEach((L) => { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(L.p, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(L.u, 2)); q.computeVertexNormals(); const f = k === 'walk' || k === 'asp' || k === 'grass' || k === 'garis' || k === 'water', m = new THREE.Mesh(q, mats[k]); m.castShadow = shadows && !f; m.receiveShadow = shadows; W._addTile(m, { cast: shadows && !f }); });
-    });
+    }
     const bg = Cy.bushGeo(low ? 7 : 12), q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), s = new THREE.Vector3(), mt = N.leafMat(dark), COL = [[0.9, 1.0, 0.75], [1.75, 1.6, 0.6], [1.9, 0.62, 0.6]];
     W._tiled(scene, bg, mt, bush.length, (k, m, c) => { const b = bush[k], h = 0.85 + R() * 0.35, t = COL[b[4] || 0]; q.setFromAxisAngle(Y, k * 1.9); m.compose(v.set(b[0], b[1], b[2]), q, s.set(b[3], b[3], b[3])); c.setRGB(t[0] * h, t[1] * h, t[2] * h); }, { color: true, cast: shadows, depth: mt.userData.depth, max: 220 });
   },

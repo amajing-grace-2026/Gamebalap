@@ -44,6 +44,8 @@ const Nyata = {
     t.needsUpdate = true;
     return (this._t[n] = t);
   },
+  // bahan & gambar yang hanya dipakai satu kawasan: ikut dibuang saat kawasan itu ditinggalkan
+  milik(mats) { const T = new Set(Object.values(this._t)); Object.values(mats).forEach((m) => { m.milik = true; ['map', 'emissiveMap'].forEach((k) => { if (m[k] && !T.has(m[k])) m[k].milik = true; }); }); },
   // tekstur yang sama dengan ukuran ubin berbeda (m)
   rep(n, m) { const k = n + '@' + m; if (this._t[k]) return this._t[k]; const t = this.tex(n).clone(); t.repeat.set(1 / m, 1 / m); t.needsUpdate = true; return (this._t[k] = t); },
 
@@ -303,7 +305,7 @@ const Nyata = {
         const t = L[k], z = (t[4] || 0.85) * (0.85 + ((k * 37) % 10) / 28);
         q.setFromAxisAngle(Y, k * 2.4); m.compose(p.set(t[0], t[1], t[2]), q, s.set(z * (0.92 + (k % 5) * 0.04), z, z));
         const h = ((k * 53) % 17) / 17; c.setRGB(0.86 + h * 0.28, 0.9 + h * 0.14, 0.78 + ((k * 31) % 7) / 28);
-      }, { color: true, cast: shadows, receive: false, depth: mat.userData.depth });
+      }, { color: true, cast: shadows, receive: false, depth: mat.userData.depth, at: (k) => [L[k][0], L[k][2]] });
     });
   },
 
@@ -497,7 +499,9 @@ Nyata.Cyber = {
   smooth(L, n) { const c = new THREE.CatmullRomCurve3(L.map((p) => new THREE.Vector3(p[0], 0, p[1])), false, 'centripetal'); return c.getPoints(n).map((v) => [v.x, v.z]); },
 
   build(W, scene, dark, shadows, night) {
-    if (!this.on) return;
+    if (this.on) W._kawasan('cyber', -190, -92, 2332, 2415, () => this._isi(W, scene, dark, shadows, night));
+  },
+  *_isi(W, scene, dark, shadows, night) {
     const N = Nyata, low = World.quality === 'low', lin = (h) => new THREE.Color(h).convertSRGBToLinear().multiplyScalar(dark), g = this.G(), F = this.F, S = this.S;
     const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ side: THREE.DoubleSide, roughness: 0.85 }, o));
     const nm = (n, m, k) => (low ? {} : { normalMap: N.rep(n + '_n', m), normalScale: new THREE.Vector2(k, k) });
@@ -516,6 +520,7 @@ Nyata.Cyber = {
       soil: std({ map: N.rep('soil', 2.6), color: lin(0xffffff), roughness: 1 }), roofg: std({ map: N.rep('asphalt', 3), color: lin(0xffffff) }),
       lamp: new THREE.MeshStandardMaterial({ color: lin(0xf8f8f4), roughness: 0.4, emissive: 0xfff2d6, emissiveIntensity: night ? 1.4 : 0.05 }),
     };
+    yield;
     // ===== drum bundar (sudut simpang Dieng–Langsep), 4 lantai + mahkota bata bertulisan CYBER MALL
     const A0 = -112, A1 = 38, n = low ? 30 : 60, arc = (r) => this.arc(r, A0, A1, n), R = this.R;
     const lv = [[F + 0, 4.0], [F + 5.2, 3.0], [F + 9.4, 3.0]]; // [lantai, tinggi kaca]
@@ -530,6 +535,7 @@ Nyata.Cyber = {
     g.strip('grey', arc(R + 1.8), arc(R + 1.4), top + 3.85); g.wall('grey', arc(R + 1.4), top + 3, top + 3.85);
     g.cap('roofg', arc(R + 1.4).concat([[-152, 2384]]), top + 3.0); g.wall('grey', this.arc(13, A0, A1, 24), top + 3, top + 4.3); g.cap('roofg', this.arc(13, A0, A1, 24), top + 4.3);
     g.cap('grey', arc(R + 0.1).concat([[-152, 2384]]), F + 0.03); g.wall('stone', arc(R + 0.1), F - 2.6, F + 0.03);
+    yield;
     { // huruf
       const c = Tex.canvas(1024, 128), q = c.getContext('2d'); q.font = '900 112px "Arial Black", Arial'; q.textAlign = 'center'; q.textBaseline = 'middle';
       q.fillStyle = 'rgba(40,16,12,0.75)'; q.fillText('CYBER MALL', 517, 75, 1000); q.fillStyle = '#f4f3ee'; q.fillText('CYBER MALL', 512, 69, 1000);
@@ -537,6 +543,7 @@ Nyata.Cyber = {
       for (let i = 0; i < 24; i++) { const a = L[i], b = L[i + 1], u0 = i / 24, u1 = (i + 1) / 24, y0 = top + 0.75, y1 = top + 3.2; P.push(a[0], y0, a[1], b[0], y0, b[1], b[0], y1, b[1], a[0], y0, a[1], b[0], y1, b[1], a[0], y1, a[1]); T.push(1 - u0, 0, 1 - u1, 0, 1 - u1, 1, 1 - u0, 0, 1 - u1, 1, 1 - u0, 1); }
       mats.sign = std({ map: t, transparent: false, alphaTest: 0.4, color: lin(0xffffff), emissive: 0xffffff, emissiveMap: t, emissiveIntensity: night ? 1.1 : 0.05 }); g.M.sign = { p: P, u: T };
     }
+    yield;
     // ===== sayap Jl. Langsep: dinding bergelombang, pita kaca biru, putih, cokelat bata
     const E = this.smooth(this.EDGE, low ? 40 : 80), seg = (a, b) => E.slice(Math.floor(a * (E.length - 1)), Math.floor(b * (E.length - 1)) + 1);
     const parts = [[0, 0.16, 'brick'], [0.16, 0.34, 'glassT'], [0.34, 0.52, 'white'], [0.52, 1, 'glass']];
@@ -558,6 +565,7 @@ Nyata.Cyber = {
     shop(0.18, 0.54, '#1f63b5', '#ffffff', 'SERVIS LAPTOP & PC'); shop(0.56, 0.96, '#7bb93a', '#1c3a10', 'BAKSO & MIE AYAM');
     [0.02, 0.17, 0.35, 0.55, 0.75, 0.97].forEach((t) => { const p = this.off(E, -0.35)[Math.floor(t * (E.length - 1))]; g.box('white', p[0], S - 1, p[1], 0.5, 4.8, 0.5); });
 
+    yield;
     // ===== teras batu bertingkat + tanaman pagar di sepanjang trotoar
     const L0 = this.line(0.1), L1 = this.line(1.7), L2 = this.line(3.3), gy = 23.1;
     g.wall('stone', L0, gy - 2, gy + 1.05); g.strip('grey', L0, this.line(0.4), gy + 1.05); g.strip('soil', this.line(0.4), L1, gy + 0.95); g.wall('stone', L1, gy + 0.8, F); g.strip('grey', L1, this.line(2.0), F); g.strip('soil', this.line(2.0), L2, F - 0.08);
@@ -566,24 +574,31 @@ Nyata.Cyber = {
     g.wall('stone', [[-114.2, 2341.5], [-146, 2341]], 22, F); g.strip('soil', [[-114.2, 2341.5], [-146, 2341]], [[-114.8, 2343.4], [-146, 2343]], F + 0.02); g.wall('stone', [L0[0], [-114.2, 2341.5]], 22, F); g.strip('soil', [L0[0], [-114.2, 2341.5]], [nE, [-117, 2343.4]], F);
     g.wall('stone', [L0[5], sE], 22, F);
     // tangga bata merah dengan pipi putih
+    yield;
     { const x0 = L0[5][0] + 0.1, z = 2382.2; for (let i = 0; i < 12; i++) g.box('stair', x0 - 0.2 - i * 0.42, gy - 0.6 + i * 0.175, z, 0.46, 0.75, 4.6); g.box('white', x0 - 2.6, gy - 0.5, 2379.7, 5.6, 2.2, 0.28); g.box('white', x0 - 2.6, gy - 0.5, 2384.7, 5.6, 2.2, 0.28); }
     // lampu taman bulat
     L2.concat([[-122, 2343.6], [-131, 2343.4], [-140, 2343.2]]).forEach(([x, z]) => { g.geo('dark', new THREE.CylinderGeometry(0.05, 0.07, 2.3, 6), x, F + 1.15, z); g.geo('lamp', new THREE.SphereGeometry(0.24, 10, 8), x, F + 2.45, z); });
 
+    yield;
     // ===== taman sudut: papan reklame, tiang bergerombol dengan gulungan kabel, rambu, lampu lalu lintas
     const cx = -112.2, cz = 2338.6;
     [[0, 0, 10.5], [0.7, 0.5, 9.6], [1.3, -0.3, 10], [-0.6, 0.7, 9], [0.4, -0.8, 8.6]].forEach(([dx, dz, h], i) => { g.geo(i % 2 ? 'grey' : 'dark', new THREE.CylinderGeometry(0.09, 0.14, h, 7), cx + dx, 22.6 + h / 2, cz + dz); });
     for (let i = 0; i < 6; i++) g.geo('dark', new THREE.TorusGeometry(0.42, 0.07, 5, 14).rotateY(0.6 + i * 0.7), cx + (i % 3) * 0.6, 28.2 + (i * 0.63) % 2.6, cz + (i % 2) * 0.5 - 0.2);
+    yield;
     { const bx = -121, bz = 2337.4, c = Tex.canvas(1024, 512), q = c.getContext('2d'), gr = q.createLinearGradient(0, 0, 1024, 512); gr.addColorStop(0, '#0e3f7e'); gr.addColorStop(1, '#2f86c9'); q.fillStyle = gr; q.fillRect(0, 0, 1024, 512); q.fillStyle = 'rgba(255,255,255,0.12)'; q.beginPath(); q.moveTo(0, 512); q.lineTo(420, 0); q.lineTo(620, 0); q.lineTo(200, 512); q.fill(); q.fillStyle = '#fff'; q.font = '900 120px "Arial Black", Arial'; q.textAlign = 'center'; q.fillText('NEON RUSH', 512, 230, 960); q.font = 'bold 60px Arial'; q.fillText('Balapan Kota Malang', 512, 330); q.fillStyle = '#ffd84a'; q.font = 'bold 44px Arial'; q.fillText('Amajing Labs', 512, 430);
       const t = Tex.make(c); t.anisotropy = 4; mats.ad = new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, color: lin(0xe8e8e8), emissive: 0xffffff, emissiveMap: t, emissiveIntensity: night ? 0.8 : 0 });
       const b = new THREE.BoxGeometry(9.5, 4.75, 0.12).rotateY(0.72); g.geo('ad', b, bx, 33.4, bz); g.box('dark', bx - 0.15, 30.9, bz - 0.15, 9.8, 5.0, 0.2, 0.72); [-3, 3].forEach((d) => g.geo('metal', new THREE.CylinderGeometry(0.22, 0.25, 9, 8), bx + Math.cos(0.72) * d - 0.3, 26.4, bz - Math.sin(0.72) * d - 0.3)); }
+    yield;
     { const x = -110.6, z = 2341.2; g.geo('metal', new THREE.CylinderGeometry(0.07, 0.09, 4.6, 8), x, 25.2, z); g.box('dark', x + 0.05, 26.3, z, 0.34, 1.1, 0.3, 0.2); ['#e0261c', '#4a3a10', '#143a1c'].forEach((h, i) => { mats['tl' + i] = new THREE.MeshBasicMaterial({ color: new THREE.Color(h).convertSRGBToLinear() }); g.geo('tl' + i, new THREE.SphereGeometry(0.11, 8, 6), x + 0.02, 27.2 - i * 0.33, z + 0.17); }); mats.zebra = std({ color: lin(0x1c5fb8), roughness: 0.5 }); g.geo('zebra', new THREE.BoxGeometry(0.6, 0.6, 0.04), x - 1.1, 25, z + 0.1); g.box('metal', x - 1.1, 22.7, z, 0.06, 2.6, 0.06); }
 
+    yield;
     // ---- jadikan mesh & daftarkan ke pemuat bertahap
-    Object.keys(g.M).forEach((k) => {
+    N.milik(mats);
+    for (const k of Object.keys(g.M)) { yield;
       const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(g.M[k].p, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(g.M[k].u, 2)); q.computeVertexNormals();
       const m = new THREE.Mesh(q, mats[k]); m.castShadow = shadows; m.receiveShadow = shadows; W._addTile(m, { cast: shadows });
-    });
+    }
+    yield;
     // ===== tanaman pagar & perdu: gugus daun yang sama dengan pohon
     const bush = [], R2 = U.rng(4), row = (L, y, h, step, w) => { for (let i = 0; i + 1 < L.length; i++) { const a = L[i], b = L[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1]); for (let d = 0; d < l; d += step) { const t = d / l; bush.push([a[0] + (b[0] - a[0]) * t + (R2() - 0.5) * w, y, a[1] + (b[1] - a[1]) * t + (R2() - 0.5) * w, h * (0.8 + R2() * 0.45)]); } } };
     row(this.line(1.05), gy + 0.9, 0.85, 0.75, 0.25); row(this.line(2.6), F - 0.1, 1.05, 0.85, 0.4); row([[-114.6, 2342.4], [-146, 2342]], F, 0.95, 0.85, 0.4);

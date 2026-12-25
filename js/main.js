@@ -130,6 +130,9 @@ const Game = {
         // mobil contoh di showroom saat login
         Showroom.setCar(Object.assign(DATA.newCarEntry('hayate', '#ff2bd6'), { style: Object.assign(DATA.defaultStyle('#ff2bd6'), { glow: '#00e5ff', spoiler: 3, kit: 1, vinyl: 2, finish: 'pearl' }) }));
         Showroom.active = false;
+        // Malang: sekitar titik mulai dibuat & digambar sekali di balik layar muat, jadi awal bermain tidak tersendat
+        this._lampuPemain();
+        if (this.malang) { const g = World.garage(); MalangWorld.siapkan(g.sx, g.sz, g.sh); }
         UI.loading(1, 'Siap!');
         setTimeout(() => {
           UI.hide('loading');
@@ -206,17 +209,20 @@ const Game = {
     this.player = v;
     this.scene.add(v.mesh);
     // lampu sorot depan untuk pemain
-    if (!this.headLight) {
-      this.headLight = new THREE.SpotLight(0xfff2dd, 2.2, 70, 0.5, 0.6, 1.2);
-      this.scene.add(this.headLight); this.scene.add(this.headLight.target);
-      this.glowLight = new THREE.PointLight(0xffffff, 0, 8, 2);
-      // Rendah: tidak dimasukkan ke scene (PointLight intensitas 0 tetap dihitung di semua shader)
-      if (World.quality !== 'low') this.scene.add(this.glowLight);
-    }
+    this._lampuPemain();
     this.headLight.intensity = World.T.beams ? 2.2 : 0;
     const g = entry.style.glow;
     this.glowLight.intensity = g ? (World.T.beams ? 2.2 : 0.8) : 0;
     if (g) this.glowLight.color.set(g);
+  },
+
+  // Jumlah lampu di scene harus tetap sejak layar muat: bila berubah, SEMUA shader disusun ulang (tersendat).
+  // Lampu berintensitas 0 tetap dihitung di tiap piksel, jadi siang hari kedua lampu ini tidak dimasukkan.
+  _lampuPemain() {
+    if (this.headLight) return;
+    this.headLight = new THREE.SpotLight(0xfff2dd, 0, 70, 0.5, 0.6, 1.2);
+    this.glowLight = new THREE.PointLight(0xffffff, 0, 8, 2);
+    if (World.T.beams) { this.scene.add(this.headLight); this.scene.add(this.headLight.target); if (World.quality !== 'low') this.scene.add(this.glowLight); }
   },
 
   enterRoam(spawnAtGarage) {

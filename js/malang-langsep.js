@@ -89,9 +89,24 @@ Nyata.Langsep = {
   },
 
   // alat gambar bangunan, dipakai juga oleh kawasan lain (Nyata.Ijen)
-  _kit(W, dark, shadows, night, tint) {
-    const N = Nyata, low = World.quality === 'low', M = {}, R = U.rng(5), K = {}, col = (h) => K[h] || (K[h] = (() => { const c = new THREE.Color(h).convertSRGBToLinear().multiplyScalar(dark); return [c.r, c.g, c.b]; })());
-    const Q = (m, a, b, c, d, uv, h = '#ffffff') => { const q = M[m] || (M[m] = { p: [], u: [], c: [] }), k = col(h); q.p.push(...a, ...b, ...c, ...a, ...c, ...d); [0, 1, 2, 0, 2, 3].forEach((i) => { q.u.push(uv[i][0], uv[i][1]); q.c.push(k[0], k[1], k[2]); }); };
+  // job(x, z, fn, r): fn menggambar benda di sekitar (x, z); dijalankan saat potongan ±110 m itu didekati
+  _kit(W, dark, shadows, night, tint, id) {
+    const N = Nyata, low = World.quality === 'low', awal = { M: {}, r: U.rng(5) }, secs = new Set(), R = () => cur.r(), K = {}, col = (h) => K[h] || (K[h] = (() => { const c = new THREE.Color(h).convertSRGBToLinear().multiplyScalar(dark); return [c.r, c.g, c.b]; })());
+    let cur = awal;
+    // satu segi-empat: 4 titik × (posisi 3, arah 3, uv 2, warna 3)
+    const Q = (m, a, b, c, d, uv, h = '#ffffff') => {
+      let q = cur.M[m]; if (!q) q = cur.M[m] = { f: new Float32Array(44 * 128), n: 0 };
+      if ((q.n + 1) * 44 > q.f.length) { const g = new Float32Array(q.f.length * 2); g.set(q.f); q.f = g; }
+      const f = q.f, k = col(h), x1 = c[0] - a[0], y1 = c[1] - a[1], z1 = c[2] - a[2]; let o = q.n++ * 44, nx = 0, ny = 0, nz = 0;
+      for (let e = 0; e < 2; e++) { const p = e ? d : b, x = p[0] - a[0], y = p[1] - a[1], z = p[2] - a[2], s = e ? -1 : 1, X = (y * z1 - z * y1) * s, Y = (z * x1 - x * z1) * s, Z = (x * y1 - y * x1) * s, l = Math.hypot(X, Y, Z); if (l > 1e-9) { nx += X / l; ny += Y / l; nz += Z / l; } }
+      const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+      for (let e = 0; e < 4; e++) { const p = e === 0 ? a : e === 1 ? b : e === 2 ? c : d, t = uv[e]; f[o] = p[0]; f[o + 1] = p[1]; f[o + 2] = p[2]; f[o + 3] = nx; f[o + 4] = ny; f[o + 5] = nz; f[o + 6] = t[0]; f[o + 7] = t[1]; f[o + 8] = k[0]; f[o + 9] = k[1]; f[o + 10] = k[2]; o += 11; }
+    };
+    const job = (x, z, fn, r = 25) => {
+      const S = 110, i = Math.floor(x / S), j = Math.floor(z / S), s = W._bagian(id + i + ',' + j, x - r, x + r, z - r, z + r); secs.add(s);
+      s.x0 = Math.min(s.x0, x - r); s.x1 = Math.max(s.x1, x + r); s.z0 = Math.min(s.z0, z - r); s.z1 = Math.max(s.z1, z + r);
+      s.jobs.push((sec) => { const D = sec.data, pakai = () => { if (!D.M) { D.M = {}; D.r = U.rng(5 + i * 7 + j * 13); } cur = D; }; pakai(); const it = fn(D); if (!it || !it.next) { cur = awal; return null; } return { next() { pakai(); const r2 = it.next(); cur = awal; return r2; } }; });
+    };
     // alat gambar dalam rangka jalan
     const tools = (f) => {
       const v = (u, h, o) => { const p = f.P(u, o); return [p[0], f.y + h, p[1]]; };
@@ -185,42 +200,52 @@ Nyata.Langsep = {
     const kaca = (e) => std({ color: new THREE.Color(0x2c3a45).convertSRGBToLinear(), roughness: 0.1, metalness: 0.45, envMap: World.envMap, envMapIntensity: 0.95, emissive: new THREE.Color(0xffd79a), emissiveIntensity: e });
     const cv = (w, h, f) => { const c = Tex.canvas(w, h); f(c.getContext('2d'), w, h); const t = Tex.make(c, true); t.anisotropy = low ? 1 : 4; return t; };
     const SG = [['KLINIK GIGI SEHAT', '#ffffff', '#1c5f8a'], ['BUAH & SAYUR SEGAR', '#1d3f8a', '#ffffff'], ['Rumah Makan Bata Merah', '#43261d', '#f2c45a'], ['STUDIO FOTO LANGSEP', '#24262a', '#f1f1ee'], ['TOKO LISTRIK TERANG', '#2b4a7a', '#ffffff'], ['OPTIK MALANG JAYA', '#8d2a22', '#ffffff'], ['GEDUNG LANGSEP 9', '#23262b', '#d8dade'], ['KOPI LANGSEP', '#e3e0d8', '#5a3a1c'], ['APOTEK SUMBER WARAS', '#1f6b46', '#ffffff'], ['BIMBEL CERDAS', '#4a4f55', '#ffd23f'], ['GEDUNG PENDIDIKAN MALANG', '#ebe9e3', '#25384f'], ['ATM CENTER', '#b32c37', '#ffffff'], ['ROTI  •  APOTEK  •  ATM', '#3b3e42', '#ffd98a'], ['PROMO AKHIR TAHUN', '#e9d7cf', '#7c2338'], ['PERPUSTAKAAN UMUM KOTA MALANG', '#efece4', '#7a2a1e'], ['MUSEUM BRAWIJAYA', '#e9e6dd', '#3c3a34']];
-    const sg = cv(1024, 1024, (q) => { q.textAlign = 'center'; q.textBaseline = 'middle'; SG.forEach(([s, b, f], i) => { q.fillStyle = b; q.fillRect(0, i * 64, 1024, 64); q.fillStyle = f; q.font = (i === 2 || i === 7 ? 'italic bold 46px Georgia' : 'bold 46px Arial'); q.fillText(s, 512, i * 64 + 34, 980); }); });
-    const lg = cv(256, 256, (q) => { q.fillStyle = '#c0211d'; q.fillRect(0, 0, 256, 256); q.fillStyle = '#fff'; q.fillRect(20, 20, 216, 216); q.fillStyle = '#1a1a1c'; q.fillRect(34, 34, 188, 140); q.fillStyle = '#fff'; q.font = '900 96px Arial'; q.textAlign = 'center'; q.fillText('SM', 128, 138); q.fillStyle = '#c0211d'; q.font = '900 34px Arial'; q.fillText('SWALAYAN', 128, 216, 200); });
-    const ad = cv(1024, 600, (q, w, h) => { const g = q.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#bfe0f2'); g.addColorStop(1, '#f4bcd4'); q.fillStyle = g; q.fillRect(0, 0, w, h); const r = U.rng(3); for (let i = 0; i < 26; i++) { const x = r() * w, y = h * 0.62 + r() * h * 0.4, s = 40 + r() * 50; for (let k = 0; k < 7; k++) { const a = k * 0.9; q.fillStyle = ['rgba(240,130,170,.7)', 'rgba(250,190,215,.8)', 'rgba(255,235,240,.8)'][(i + k) % 3]; q.beginPath(); q.ellipse(x + Math.cos(a) * s * 0.4, y + Math.sin(a) * s * 0.4, s * 0.5, s * 0.32, a, 0, 7); q.fill(); } } q.textAlign = 'center'; q.fillStyle = '#23408e'; q.font = '900 120px "Arial Black", Arial'; q.fillText('WANGI TAHAN LAMA', w / 2, 190, 940); q.fillStyle = '#ffffff'; q.fillRect(172, 238, 680, 82); q.fillStyle = '#b02a63'; q.font = 'bold 54px Arial'; q.fillText('Parfum mewah kelas dunia', w / 2, 298, 640); });
-    const pg = cv(128, 128, (q) => { q.clearRect(0, 0, 128, 128); q.fillStyle = '#fff'; for (let x = 4; x < 128; x += 16) { q.fillRect(x, 0, 4, 128); } q.fillRect(0, 8, 128, 7); q.fillRect(0, 108, 128, 7); q.lineWidth = 3; q.strokeStyle = '#fff'; for (let x = 14; x < 128; x += 32) { q.beginPath(); q.arc(x, 62, 9, 0, 7); q.stroke(); } }); pg.repeat.set(1 / 1.3, 1 / 1.5);
+    const kt = Nyata._kt || (Nyata._kt = {}); // gambar dipakai bersama semua kawasan
+    const sg = kt.sg || (kt.sg = cv(1024, 1024, (q) => { q.textAlign = 'center'; q.textBaseline = 'middle'; SG.forEach(([s, b, f], i) => { q.fillStyle = b; q.fillRect(0, i * 64, 1024, 64); q.fillStyle = f; q.font = (i === 2 || i === 7 ? 'italic bold 46px Georgia' : 'bold 46px Arial'); q.fillText(s, 512, i * 64 + 34, 980); }); }));
+    const lg = kt.lg || (kt.lg = cv(256, 256, (q) => { q.fillStyle = '#c0211d'; q.fillRect(0, 0, 256, 256); q.fillStyle = '#fff'; q.fillRect(20, 20, 216, 216); q.fillStyle = '#1a1a1c'; q.fillRect(34, 34, 188, 140); q.fillStyle = '#fff'; q.font = '900 96px Arial'; q.textAlign = 'center'; q.fillText('SM', 128, 138); q.fillStyle = '#c0211d'; q.font = '900 34px Arial'; q.fillText('SWALAYAN', 128, 216, 200); }));
+    const ad = kt.ad || (kt.ad = cv(1024, 600, (q, w, h) => { const g = q.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#bfe0f2'); g.addColorStop(1, '#f4bcd4'); q.fillStyle = g; q.fillRect(0, 0, w, h); const r = U.rng(3); for (let i = 0; i < 26; i++) { const x = r() * w, y = h * 0.62 + r() * h * 0.4, s = 40 + r() * 50; for (let k = 0; k < 7; k++) { const a = k * 0.9; q.fillStyle = ['rgba(240,130,170,.7)', 'rgba(250,190,215,.8)', 'rgba(255,235,240,.8)'][(i + k) % 3]; q.beginPath(); q.ellipse(x + Math.cos(a) * s * 0.4, y + Math.sin(a) * s * 0.4, s * 0.5, s * 0.32, a, 0, 7); q.fill(); } } q.textAlign = 'center'; q.fillStyle = '#23408e'; q.font = '900 120px "Arial Black", Arial'; q.fillText('WANGI TAHAN LAMA', w / 2, 190, 940); q.fillStyle = '#ffffff'; q.fillRect(172, 238, 680, 82); q.fillStyle = '#b02a63'; q.font = 'bold 54px Arial'; q.fillText('Parfum mewah kelas dunia', w / 2, 298, 640); }));
+    const pg = kt.pg || (kt.pg = cv(128, 128, (q) => { q.clearRect(0, 0, 128, 128); q.fillStyle = '#fff'; for (let x = 4; x < 128; x += 16) { q.fillRect(x, 0, 4, 128); } q.fillRect(0, 8, 128, 7); q.fillRect(0, 108, 128, 7); q.lineWidth = 3; q.strokeStyle = '#fff'; for (let x = 14; x < 128; x += 32) { q.beginPath(); q.arc(x, 62, 9, 0, 7); q.stroke(); } })); pg.repeat.set(1 / 1.3, 1 / 1.5);
     const mats = {
       pl: std(Object.assign({ map: N.rep('plaster', 4), color: d3.clone().multiplyScalar(1.45) }, nm('plaster', 4, 0.5))), ge: std(Object.assign({ map: N.rep('genteng', 3.2), color: new THREE.Color(1.25, 1.5, 1.6) }, nm('genteng', 3.2, 1))), br: std(Object.assign({ map: N.rep('brick', 2) }, nm('brick', 2, 0.9))), st: std(Object.assign({ map: N.rep('stone', 1.4), color: d3.clone().multiplyScalar(1.6) }, nm('stone', 1.4, 0.9))),
       pv: std(Object.assign({ map: N.rep('paving', 2.4), color: d3.clone().multiplyScalar(2.3), polygonOffset: true, polygonOffsetFactor: -1 }, nm('paving', 2.4, 0.7))), gr: std({ map: N.rep('grass', 2.6), color: new THREE.Color(0x9cc878).convertSRGBToLinear().multiplyScalar(dark) }), so: std({ roughness: 0.62, metalness: 0.05 }), ro: std({ map: N.rep('shutter', 2.2), roughness: 0.6, color: d3.clone().multiplyScalar(1.3) }), as: N.asphalt(false, tint),
       ka: kaca(night ? 0.03 : 0), ke: kaca(0.5), sg: std({ map: sg, emissive: 0xffffff, emissiveMap: sg, emissiveIntensity: night ? 0.7 : 0, roughness: 0.6 }), lg: std({ map: lg, emissive: 0xffffff, emissiveMap: lg, emissiveIntensity: night ? 0.8 : 0 }), ad: std({ map: ad, emissive: 0xffffff, emissiveMap: ad, emissiveIntensity: night ? 0.7 : 0 }), pg: std({ map: pg, alphaTest: 0.35 }),
     };
-    // ---- jadikan mesh per potong 110 m supaya ikut dimuat bertahap
-    const flush = (cell, more = {}, casts = ['pl', 'ge', 'so', 'br', 'st']) => { Object.assign(mats, more); Object.keys(M).forEach((k) => {
-      const m = M[k], cells = new Map(), n = m.p.length / 9; for (let i = 0; i < n; i++) { const c = cell(m.p[i * 9], m.p[i * 9 + 2]); let L = cells.get(c); if (!L) cells.set(c, (L = { p: [], u: [], c: [] })); for (let e = 0; e < 9; e++) { L.p.push(m.p[i * 9 + e]); L.c.push(m.c[i * 9 + e]); } for (let e = 0; e < 6; e++) L.u.push(m.u[i * 6 + e]); }
-      cells.forEach((L) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(L.p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(L.u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(L.c, 3)); g.computeVertexNormals(); const cast = shadows && casts.includes(k), o = new THREE.Mesh(g, mats[k]); o.castShadow = cast; o.receiveShadow = shadows; W._addTile(o, { cast }); });
-    }); };
-    return { N, low, M, R, Q, tools, S, mats, std, cv, nm, flush };
+    // ---- langkah terakhir tiap potongan: jadikan mesh. lain(D) = tambahan milik kawasan
+    const flush = (more = {}, casts = ['pl', 'ge', 'so', 'br', 'st'], lain) => {
+      Object.assign(mats, more);
+      secs.forEach((sec) => sec.jobs.push(function* () {
+        const D = sec.data; for (const k of Object.keys(D.M || {})) {
+          const q = D.M[k], n = q.n * 4, f = q.f, P = new Float32Array(n * 3), Nn = new Float32Array(n * 3), T = new Float32Array(n * 2), C = new Float32Array(n * 3), I = n < 65536 ? new Uint16Array(q.n * 6) : new Uint32Array(q.n * 6);
+          for (let i = 0; i < n; i++) { const o = i * 11, a = i * 3; P[a] = f[o]; P[a + 1] = f[o + 1]; P[a + 2] = f[o + 2]; Nn[a] = f[o + 3]; Nn[a + 1] = f[o + 4]; Nn[a + 2] = f[o + 5]; T[i * 2] = f[o + 6]; T[i * 2 + 1] = f[o + 7]; C[a] = f[o + 8]; C[a + 1] = f[o + 9]; C[a + 2] = f[o + 10]; }
+          for (let i = 0; i < q.n; i++) { const a = i * 4, o = i * 6; I[o] = a; I[o + 1] = a + 1; I[o + 2] = a + 2; I[o + 3] = a; I[o + 4] = a + 2; I[o + 5] = a + 3; }
+          const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(Nn, 3)); g.setAttribute('uv', new THREE.BufferAttribute(T, 2)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setIndex(new THREE.BufferAttribute(I, 1));
+          const cast = shadows && casts.includes(k), o = new THREE.Mesh(g, mats[k]); o.castShadow = cast; o.receiveShadow = shadows; W._addTile(o, { cast }); yield;
+        }
+        if (lain) yield* lain(D);
+      }));
+    };
+    return { N, low, R, Q, job, tools, S, mats, std, cv, nm, flush };
   },
   build(W, scene, dark, shadows, night, tint) {
     if (!this.on) return;
-    const { N, low, R, Q, tools, S, flush } = this._kit(W, dark, shadows, night, tint);
-    this.B.forEach((b) => { S[b.t](tools(this.fr(b.s, b.z)), b); });
+    const { N, low, R, Q, job, tools, S, flush } = this._kit(W, dark, shadows, night, tint, 'langsep'), di = (s, z, fn, r, o = 8) => { const p = this.fr(s, z).P(0, o); job(p[0], p[1], fn, r); };
+    this.B.forEach((b) => di(b.s, b.z, () => { S[b.t](tools(this.fr(b.s, b.z)), b); }, 32, (b.o0 + b.o1) / 2));
 
     // ===== halaman depan bangunan mengikuti tanah
-    this.H.forEach(([s, z0, z1, o1, c]) => {
+    this.H.forEach(([s, z0, z1, o1, c]) => di(s, (z0 + z1) / 2, () => {
       const n = Math.ceil((z1 - z0) / 5), no = Math.max(1, Math.ceil((o1 - 6) / 4)), G = []; for (let i = 0; i <= n; i++) { const f = this.fr(s, z0 + (z1 - z0) * i / n), r = []; for (let j = 0; j <= no; j++) { const o = 5.95 + (o1 + 0.3 - 5.95) * j / no, p = f.P(0, o), g = W.terrainH(p[0], p[1]) + 0.06, wk = !j && ![0.5, W.SW / 2, W.SW].some((q) => { const w = f.P(0, 3.7 + q); return W._otherRoad(w[0], w[1], s > 0 ? Nyata.Dieng.J.l5 : Nyata.Dieng.J.l6); }); r.push([p[0], wk ? f.y + 0.24 : g, p[1]]); /* tanpa trotoar (mulut persimpangan): paving rata tanah */ if (!j) { const q = f.P(0, 6.25); r.push([q[0], W.terrainH(q[0], q[1]) + 0.06, q[1]]); } } G.push(r); }
       for (let i = 0; i < n; i++) { const a = G[i][0], b = G[i + 1][0], dn = (p) => [p[0], p[1] - 0.5, p[2]]; Q("pv", a, b, dn(b), dn(a), [[0, 0], [5, 0], [5, 0.5], [0, 0.5]], c === "asp" ? "#8b8780" : c); }
       for (let i = 0; i < n; i++) for (let j = 0; j + 1 < G[i].length; j++) { const V = [G[i][j], G[i + 1][j], G[i + 1][j + 1], G[i][j + 1]]; Q(c === 'asp' ? 'as' : 'pv', ...V, V.map((p) => [p[0], p[2]]), c === 'asp' ? '#ffffff' : c); }
-    });
+    }, (z1 - z0) / 2 + 8));
     // ===== pagar tembok kebun, papan reklame, kios ATM, pot palem, gerobak
-    { const f = this.fr(1, 2514.5), t = tools(f); t.box('pl', -14, 14.5, -0.6, 1.75, 8.35, 8.55, '#dedbd2'); t.box('so', -14.05, 14.55, 1.75, 1.85, 8.28, 8.62, '#9a4e33'); for (let u = -14; u < 15; u += 4.07) t.box('pl', u - 0.18, u + 0.18, -0.6, 2.05, 8.25, 8.65, '#e8e5dc'); }
-    { const t = tools(this.fr(1, 2497)); t.box('so', -0.8, 0.8, -0.2, 3.3, 7, 8.6, '#e4e6e8'); t.box('so', -0.95, 0.95, 3.3, 4, 6.85, 8.75, '#b32c37'); t.sign(11, -0.9, 0.9, 3.4, 3.9, 6.83); t.face('ka', -0.6, 0.6, 0.15, 2.5, 6.98, '#ffffff'); }
-    { const t = tools(this.fr(1, 2410.4)); t.cyl('so', 0, 5.6, -0.5, 8.4, 0.36, 0.34, '#1d2126', 12); t.box('so', -0.3, 0.3, 7.9, 13.4, 1.4, 10.4, '#2c2f33'); [[-0.33, 1], [0.33, 0]].forEach(([u, k]) => { Q('ad', t.v(u, 8.1, k ? 10.3 : 1.5), t.v(u, 8.1, k ? 1.5 : 10.3), t.v(u, 13.2, k ? 1.5 : 10.3), t.v(u, 13.2, k ? 10.3 : 1.5), [[0, 0], [1, 0], [1, 1], [0, 1]], '#ffffff'); }); }
-    this.PALM.forEach((z) => { const t = tools(this.fr(1, z)); t.cyl('so', 0, 5.1, 0.1, 0.62, 0.72, 0.68, z % 2 ? '#c9b43a' : '#8a877f', 10); t.cyl('so', 0, 5.1, 0.58, 0.58, 0.68, 0.02, '#4a3a28', 10); });
-    this.GER.forEach(([s, z, o, c, pay]) => { const t = tools(this.fr(s, z)); t.box('so', -0.85, 0.85, 0.45, 1.05, o - 0.4, o + 0.4, c); t.box('ka', -0.8, 0.8, 1.05, 1.6, o - 0.34, o + 0.34, '#ffffff'); t.box('so', -1.05, 1.05, 2.0, 2.08, o - 0.65, o + 0.6, c); [-0.8, 0.8].forEach((u) => [-0.36, 0.36].forEach((q) => t.box('so', u - 0.025, u + 0.025, 0.1, 2.0, o + q - 0.025, o + q + 0.025, '#d8d5cc'))); [-0.45, 0.45].forEach((q) => { for (let i = 0; i < 10; i++) { const a = i * 0.62832, b = a + 0.62832, p = (g, r) => t.v(Math.cos(g) * r, 0.36 + Math.sin(g) * r, o + q); Q('so', p(a, 0.34), p(b, 0.34), p(b, 0.27), p(a, 0.27), [[0, 0], [1, 0], [1, 1], [0, 1]], '#1b1c1e'); } });
-      if (pay) { t.cyl('so', 1.9, o, 0, 2.5, 0.025, 0.025, '#d0d0cc', 5); t.cyl('so', 1.9, o, 2.05, 2.6, 1.25, 0.03, pay, 8); t.box('so', 1.5, 2.3, 0.65, 0.7, o - 0.35, o + 0.35, '#2f6da3'); [1.2, 2.6].forEach((u) => t.box('so', u - 0.16, u + 0.16, 0, 0.42, o - 0.16, o + 0.16, '#b3372c')); } });
+    di(1, 2514.5, () => { const f = this.fr(1, 2514.5), t = tools(f); t.box('pl', -14, 14.5, -0.6, 1.75, 8.35, 8.55, '#dedbd2'); t.box('so', -14.05, 14.55, 1.75, 1.85, 8.28, 8.62, '#9a4e33'); for (let u = -14; u < 15; u += 4.07) t.box('pl', u - 0.18, u + 0.18, -0.6, 2.05, 8.25, 8.65, '#e8e5dc'); });
+    di(1, 2497, () => { const t = tools(this.fr(1, 2497)); t.box('so', -0.8, 0.8, -0.2, 3.3, 7, 8.6, '#e4e6e8'); t.box('so', -0.95, 0.95, 3.3, 4, 6.85, 8.75, '#b32c37'); t.sign(11, -0.9, 0.9, 3.4, 3.9, 6.83); t.face('ka', -0.6, 0.6, 0.15, 2.5, 6.98, '#ffffff'); });
+    di(1, 2410.4, () => { const t = tools(this.fr(1, 2410.4)); t.cyl('so', 0, 5.6, -0.5, 8.4, 0.36, 0.34, '#1d2126', 12); t.box('so', -0.3, 0.3, 7.9, 13.4, 1.4, 10.4, '#2c2f33'); [[-0.33, 1], [0.33, 0]].forEach(([u, k]) => { Q('ad', t.v(u, 8.1, k ? 10.3 : 1.5), t.v(u, 8.1, k ? 1.5 : 10.3), t.v(u, 13.2, k ? 1.5 : 10.3), t.v(u, 13.2, k ? 10.3 : 1.5), [[0, 0], [1, 0], [1, 1], [0, 1]], '#ffffff'); }); });
+    this.PALM.forEach((z) => di(1, z, () => { const t = tools(this.fr(1, z)); t.cyl('so', 0, 5.1, 0.1, 0.62, 0.72, 0.68, z % 2 ? '#c9b43a' : '#8a877f', 10); t.cyl('so', 0, 5.1, 0.58, 0.58, 0.68, 0.02, '#4a3a28', 10); }, 4));
+    this.GER.forEach(([s, z, o, c, pay]) => di(s, z, () => { const t = tools(this.fr(s, z)); t.box('so', -0.85, 0.85, 0.45, 1.05, o - 0.4, o + 0.4, c); t.box('ka', -0.8, 0.8, 1.05, 1.6, o - 0.34, o + 0.34, '#ffffff'); t.box('so', -1.05, 1.05, 2.0, 2.08, o - 0.65, o + 0.6, c); [-0.8, 0.8].forEach((u) => [-0.36, 0.36].forEach((q) => t.box('so', u - 0.025, u + 0.025, 0.1, 2.0, o + q - 0.025, o + q + 0.025, '#d8d5cc'))); [-0.45, 0.45].forEach((q) => { for (let i = 0; i < 10; i++) { const a = i * 0.62832, b = a + 0.62832, p = (g, r) => t.v(Math.cos(g) * r, 0.36 + Math.sin(g) * r, o + q); Q('so', p(a, 0.34), p(b, 0.34), p(b, 0.27), p(a, 0.27), [[0, 0], [1, 0], [1, 1], [0, 1]], '#1b1c1e'); } });
+      if (pay) { t.cyl('so', 1.9, o, 0, 2.5, 0.025, 0.025, '#d0d0cc', 5); t.cyl('so', 1.9, o, 2.05, 2.6, 1.25, 0.03, pay, 8); t.box('so', 1.5, 2.3, 0.65, 0.7, o - 0.35, o + 0.35, '#2f6da3'); [1.2, 2.6].forEach((u) => t.box('so', u - 0.16, u + 0.16, 0, 0.42, o - 0.16, o + 0.16, '#b3372c')); } }, 5));
 
-    flush((x, z) => Math.floor((z - 2340) / 110) * 2 + (x > this.lane(1, U.clamp(z, 2345, 2690))[0] - 6 ? 1 : 0));
+    flush();
     // ===== mobil & motor parkir, tanaman pagar
     const HEX = ['#101114', '#e9eaea', '#a4a8ad', '#c9cbcb', '#5c6066', '#7a1a1c', '#2b3a55', '#6b5d4c', '#dfe0e0'], q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
     ['hatch', 'mpv'].forEach((ty, i) => {

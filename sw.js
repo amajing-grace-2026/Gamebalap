@@ -1,7 +1,7 @@
 /* Service worker Neon Rush — membuat game bisa diinstal & dibuka lagi tanpa internet.
    File game sendiri: ambil dari jaringan dulu (selalu versi terbaru), simpan salinan untuk offline.
    Pustaka CDN (Three.js, font): pakai salinan tersimpan dulu, karena versinya tidak berubah. */
-const CACHE = 'neon-rush-v2';
+const CACHE = 'neon-rush-v3';
 const CORE = ['./', 'index.html', 'css/style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
