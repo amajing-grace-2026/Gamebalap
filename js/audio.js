@@ -373,6 +373,16 @@ const AudioSys = {
     const og = c.createGain(); this._env(og, t, 0.002, 0.7 * v, 0.25);
     o.connect(og); og.connect(this.sfxGain); o.start(t); o.stop(t + 0.3);
   },
+  // batang patah: beberapa retakan pendek (kayu) atau dentang beton/besi
+  patah(v, kayu) {
+    if (!this.ready) return;
+    const c = this.ctx, t0 = c.currentTime;
+    for (let i = 0, n = kayu ? 5 : 2; i < n; i++) {
+      const t = t0 + i * 0.045 + Math.random() * 0.03, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+      s.buffer = this.noise; f.type = 'bandpass'; f.Q.value = kayu ? 1.4 : 5; f.frequency.value = kayu ? 700 + Math.random() * 1700 : 420 + i * 500;
+      this._env(g, t, 0.001, 0.75 * v * (1 - i * 0.13), kayu ? 0.06 : 0.22); s.connect(f); f.connect(g); g.connect(this.sfxGain); s.start(t, Math.random()); s.stop(t + 0.3);
+    }
+  },
   blowoff() {
     if (!this.ready) return;
     const c = this.ctx, t = c.currentTime;

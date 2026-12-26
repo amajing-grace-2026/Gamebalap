@@ -298,7 +298,7 @@ const Nyata = {
     return g;
   },
   trees(W, scene, list, dark, shadows) {
-    list.forEach((t, i) => { const z = (t[4] || 0.85) * (0.85 + (((i >> 1) * 37) % 10) / 28); if (z > 0.35) W.batang(t[0], t[2], 0.25 * z, 'pohon'); });
+    list.forEach((t, i) => { const z = (t[4] || 0.85) * (0.85 + (((i >> 1) * 37) % 10) / 28); if (z > 0.35) W.batang(t[0], t[2], 0.25 * z, 'pohon', t.kokoh ? null : z < 0.82 ? 'kecil' : 'besar'); });
     const low = World.quality === 'low', mat = this.leafMat(dark), Y = new THREE.Vector3(0, 1, 0), q = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3();
     [11, 29].forEach((seed, v) => {
       const L = list.filter((t, i) => i % 2 === v);
@@ -306,7 +306,7 @@ const Nyata = {
         const t = L[k], z = (t[4] || 0.85) * (0.85 + ((k * 37) % 10) / 28);
         q.setFromAxisAngle(Y, k * 2.4); m.compose(p.set(t[0], t[1], t[2]), q, s.set(z * (0.92 + (k % 5) * 0.04), z, z));
         const h = ((k * 53) % 17) / 17; c.setRGB(0.86 + h * 0.28, 0.9 + h * 0.14, 0.78 + ((k * 31) % 7) / 28);
-      }, { color: true, cast: shadows, receive: false, depth: mat.userData.depth, at: (k) => [L[k][0], L[k][2]] });
+      }, { color: true, cast: shadows, receive: false, depth: mat.userData.depth, at: (k) => [L[k][0], L[k][2]], roboh: 0.3 });
     });
   },
 
@@ -418,7 +418,8 @@ const Nyata = {
   // ------------------------------------------------------------------ tiang & kabel listrik di sepanjang jalan
   wires(W, scene, dark, shadows) {
     const P = W.D.pts, S = W.TILE, poles = [], cells = new Map();
-    const seg = (a, b) => { const k = Math.floor(a[0] / S) * 1000 + Math.floor(a[2] / S); let L = cells.get(k); if (!L) cells.set(k, (L = [])); L.push(...a, ...b); };
+    const ujung = []; // tiap titik kabel: tiang di kedua ujung & letaknya di antara keduanya (untuk roboh.js)
+    const seg = (a, b, i, j, t0, t1) => { const k = Math.floor(a[0] / S) * 1000 + Math.floor(a[2] / S); let L = cells.get(k); if (!L) cells.set(k, (L = [])); L.push(...a, ...b); (L.i || (L.i = [])).push(i, j, i, j); (L.u || (L.u = [])).push(t0, t1); };
     W.D.roads.forEach((r) => {
       if (r.stub || r.rb || r.w < 6) return;
       const ch = r.chain, run = []; let acc = 30;
@@ -427,26 +428,27 @@ const Nyata = {
         let tx = b[0] - a[0], tz = b[2] - a[2]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
         const o = r.w / 2 + (r.ijen ? 7.1 : 1.95) + (r.mrd ? Nyata.Merdeka.lebih(p[0], p[2]) : 0), x = p[0] + tz * o, z = p[2] - tx * o; // sisi kiri arah data (= trotoar luar untuk jalan satu arah)
         if (Nyata.Dieng.cut(x, z) || W._otherRoad(x, z, r) || W._otherRoad(p[0] + tz * (o + 4), p[2] - tx * (o + 4), r)) { run.push(null); continue; }
-        acc = 0; const q = { x, y: p[1], z, tx, tz }; run.push(q); poles.push(q);
+        acc = 0; const q = { x, y: p[1], z, tx, tz, n: poles.length }; run.push(q); poles.push(q);
       }
       for (let i = 0; i + 1 < run.length; i++) {
         const a = run[i], b = run[i + 1]; if (!a || !b || Math.hypot(a.x - b.x, a.z - b.z) > 75) continue;
         [[8.7, -0.7, 0.5], [8.7, 0, 0.55], [8.7, 0.7, 0.5], [7.3, 0.1, 0.8], [7.0, 0.14, 1.0], [6.7, 0.1, 1.25], [6.45, 0.16, 0.95]].forEach(([h, off, sag]) => {
           let pr = null;
-          for (let j = 0; j <= 6; j++) { const t = j / 6, c = [a.x + (b.x - a.x) * t + a.tz * off, a.y + (b.y - a.y) * t + h - sag * 4 * t * (1 - t), a.z + (b.z - a.z) * t - a.tx * off]; if (pr) seg(pr, c); pr = c; }
+          for (let j = 0; j <= 6; j++) { const t = j / 6, c = [a.x + (b.x - a.x) * t + a.tz * off, a.y + (b.y - a.y) * t + h - sag * 4 * t * (1 - t), a.z + (b.z - a.z) * t - a.tx * off]; if (pr) seg(pr, c, a.n, b.n, (j - 1) / 6, t); pr = c; }
         });
       }
     });
-    poles.forEach((o) => W.batang(o.x, o.z, 0.17, 'tiang'));
+    poles.forEach((o) => { const b = W.batang(o.x, o.z, 0.17, 'tiang', 'listrik'); if (b) b.kabel = o.n; });
+    W._kabel = { petak: [], f: new Float32Array(poles.length), y: poles.map((o) => o.y) };
     const mat = new THREE.LineBasicMaterial({ color: new THREE.Color(0x15161a) });
-    cells.forEach((L) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(L, 3)); W._addTile(new THREE.LineSegments(g, mat), { max: 260 }); });
+    cells.forEach((L) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(L, 3)); W._kabel.petak.push({ g, ujung: Int32Array.from(L.i), u: Float32Array.from(L.u), y0: null }); W._addTile(new THREE.LineSegments(g, mat), { max: 260 }); });
     const pg = new THREE.CylinderGeometry(0.1, 0.17, 9.4, 8).translate(0, 4.3, 0), arm = new THREE.BoxGeometry(0.1, 0.12, 1.7).translate(0, 8.6, 0), box = new THREE.CylinderGeometry(0.2, 0.2, 0.5, 8).rotateZ(Math.PI / 2).translate(0.25, 6.9, 0);
     const pos = [], nor = [], uv = [];
     [pg, arm, box].forEach((q) => { const n = q.toNonIndexed(); pos.push(...n.attributes.position.array); nor.push(...n.attributes.normal.array); uv.push(...n.attributes.uv.array); });
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     const q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
     W._tiled(scene, g, new THREE.MeshStandardMaterial({ map: this.tex('plaster'), color: new THREE.Color(0x8b877e).convertSRGBToLinear().multiplyScalar(dark), roughness: 0.95 }), poles.length,
-      (k, m) => { const o = poles[k]; q.setFromAxisAngle(Y, Math.atan2(o.tx, o.tz) + Math.PI / 2); m.compose(v.set(o.x, o.y, o.z), q, one); }, { cast: shadows, max: 300 });
+      (k, m) => { const o = poles[k]; q.setFromAxisAngle(Y, Math.atan2(o.tx, o.tz) + Math.PI / 2); m.compose(v.set(o.x, o.y, o.z), q, one); }, { cast: shadows, max: 300, roboh: 0.3 });
   },
 };
 

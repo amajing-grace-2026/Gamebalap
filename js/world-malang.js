@@ -470,20 +470,22 @@ const MalangWorld = {
   },
   // batang pohon & tiang: lingkaran kecil per petak 16 m. Hanya untuk benda yang meminta (o.batang): mobil pemain & kendaraan
   // yang terpental, bukan kamera atau lawan balap. Yang ternyata berdiri di aspal diabaikan supaya tak jadi tembok gaib.
-  batang(x, z, r, benda) {
+  // jenis (kecil/besar/lampu/listrik) = bisa roboh, lihat roboh.js; tanpa jenis = kokoh
+  batang(x, z, r, benda, jenis) {
     const kunci = (Math.round(x * 4) + 40000) * 100000 + Math.round(z * 4) + 40000, S = this._btk || (this._btk = new Set()), M = this._bt || (this._bt = new Map());
-    if (S.has(kunci)) return; S.add(kunci);
-    const b = { x, z, r, benda, ok: 0 }, R = r + 1.6;
+    if (S.has(kunci)) return null; S.add(kunci);
+    const b = { x, z, r, benda, jenis, ok: 0, patah: null, kabel: null, kolam: null, tg: null }, R = r + 1.6;
     for (let i = Math.floor((x - R) / 16); i <= Math.floor((x + R) / 16); i++) for (let j = Math.floor((z - R) / 16); j <= Math.floor((z + R) / 16); j++) { const k = i * 100003 + j, L = M.get(k); if (L) L.push(b); else M.set(k, [b]); }
+    return b;
   },
   collide(o) {
     let hit = 0;
     const T = o.batang && this._bt && this._bt.get(Math.floor(o.x / 16) * 100003 + Math.floor(o.z / 16));
     if (T) for (let i = 0; i < T.length; i++) {
       const b = T[i], dx = o.x - b.x, dz = o.z - b.z, R = o.radius + b.r;
-      if (b.ok < 0 || dx * dx + dz * dz >= R * R) continue;
+      if (b.ok < 0 || b.patah || dx * dx + dz * dz >= R * R) continue;
       if (!b.ok) { b.ok = this._otherRoad(b.x, b.z, null) ? -1 : 1; if (b.ok < 0) continue; }
-      const d = Math.hypot(dx, dz) || 1e-6, h = World._resolve(o, dx / d, dz / d, R - d);
+      const d = Math.hypot(dx, dz) || 1e-6, h = Roboh.tabrak(b, o, dx / d, dz / d) || World._resolve(o, dx / d, dz / d, R - d);
       if (h > hit) { hit = h; o.benda = b.benda; }
     }
     const L = this.sel(Math.floor(o.x / this.CELL), Math.floor(o.z / this.CELL));
@@ -1019,13 +1021,13 @@ const MalangWorld = {
     const q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
     const base = (s) => [s.p[0] + s.nx * (s.hw + 0.9), s.p[1] - 0.3, s.p[2] + s.nz * (s.hw + 0.9)];
     this._tiled(scene, new THREE.CylinderGeometry(0.09, 0.13, 8, 6).translate(0, 4, 0), World.metalMat || new THREE.MeshStandardMaterial({ color: 0x55565c, roughness: 0.6, metalness: 0.5 }), n,
-      (i, m) => { const [x, y, z] = base(spots[i]); m.makeTranslation(x, y, z); }, { cast: this.shadows, max: 450 });
-    spots.forEach((s) => { const b = base(s); this.batang(b[0], b[2], 0.13, 'tiang'); });
+      (i, m) => { const [x, y, z] = base(spots[i]); m.makeTranslation(x, y, z); }, { cast: this.shadows, max: 450, roboh: 0.3 });
+    spots.forEach((s) => { const b = base(s); s.b = this.batang(b[0], b[2], 0.13, 'tiang', 'lampu'); });
     this._tiled(scene, new THREE.BoxGeometry(0.35, 0.16, 1.6), new THREE.MeshBasicMaterial({ color: night || dusk ? 0xfff0c8 : 0xcfd3d8 }), n, (i, m) => {
       const s = spots[i], [x, y, z] = base(s);
       q.setFromAxisAngle(Y, Math.atan2(s.nx, s.nz));
       m.compose(v.set(x - s.nx * 0.8, y + 8, z - s.nz * 0.8), q, one);
-    });
+    }, { roboh: 0.95 });
     const pools = [], pidx = [], puv = [];
     spots.forEach((s) => {
       // genangan cahaya: segi-empat tepat di atas pita jalan (ikut tanjakan)
@@ -1037,6 +1039,7 @@ const MalangWorld = {
           pools.push(pt[0] + s.nx * off, pt[1] + 0.12, pt[2] + s.nz * off);
         });
         puv.push(0, 0, 1, 0, 0, 1, 1, 1);
+        if (s.b) { s.b.kolam = pidx.length; }
         pidx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
       }
     });
@@ -1051,8 +1054,14 @@ const MalangWorld = {
       });
       const pm = new THREE.Mesh(g, mat);
       pm.renderOrder = 1;
-      scene.add(pm);
+      scene.add(pm); this._kolam = g.index;
     }
+  },
+  // genangan cahaya lampu jalan b padam (false) / menyala lagi (true)
+  kolam(b, nyala) {
+    const I = this._kolam; if (!I) return; const A = I.array, k = b.kolam, a = A[k];
+    if (nyala) [0, 2, 1, 1, 2, 3].forEach((e, i) => { A[k + i] = a + e; }); else A.fill(a, k, k + 6);
+    I.needsUpdate = true;
   },
 
   _landmarks(scene, T, night, dark, shadows) {

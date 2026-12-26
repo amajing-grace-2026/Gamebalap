@@ -169,7 +169,7 @@ const Game = {
       });
     }
     await maju(0.75, 'Menata jalan & gedung');
-    FX.init(this.scene); Rusak.init(this.scene);
+    FX.init(this.scene); Rusak.init(this.scene); Roboh.init(this.scene);
     Post.init(r, this.scene, this.camera, q, World.T);
     this.resize();
     this.buildMarkers();
@@ -379,7 +379,7 @@ const Game = {
     this.gps = null;
     Traffic.clear(this.scene);
     this.markers.forEach((m) => { m.obj.visible = false; });
-    FX.clear();
+    FX.clear(); Roboh.bersih();
     Race.start(ev, this);
     this.snapCamera();
     UI.hudMode('race');
@@ -584,7 +584,7 @@ const Game = {
     });
     // nitro isi ulang
     if (!racing) { if (!p.nitroOn) p.nitro = Math.min(p.stats.nitroCap, p.nitro + dt * 0.12); } else if (!p.nitroOn && Race.ev.type !== 'drag') p.nitro = Math.min(p.stats.nitroCap, p.nitro + dt * 0.03);
-    FX.update(dt); Rusak.update(dt, p);
+    FX.update(dt); Rusak.update(dt, p); Roboh.update(dt, p);
     // audio
     AudioSys.updateCar({ rpm: p.rpm, throttle: p.inp.throttle, on: true, skid: (p.slip > 12 && p.speed > 6) ? (p.slip - 12) / 40 : (p.inp.handbrake && p.speed > 5 ? 0.5 : 0), nitro: p.nitroOn, speed: p.speed });
     if (racing && Race.ai.length) {

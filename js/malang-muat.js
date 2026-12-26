@@ -95,7 +95,7 @@ Object.assign(MalangWorld, {
     im.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + gR * Math.sqrt(s2));
     im.receiveShadow = !!opts.receive; im.castShadow = !!opts.cast;
     if (opts.depth) im.customDepthMaterial = opts.depth;
-    this._addTile(im, { lantai: opts.lantai, cast: opts.cast, max: opts.max, box: { min: { x: x0, z: z0 }, max: { x: x1, z: z1 } } });
+    this._addTile(im, { lantai: opts.lantai, cast: opts.cast, max: opts.max, roboh: opts.roboh, box: { min: { x: x0, z: z0 }, max: { x: x1, z: z1 } } });
   },
   // mesh sekota yang kecil datanya (jalan utama, trotoar, sungai) → dipotong per petak, tetap di RAM
   _chunk(scene, mesh, order) {
@@ -130,7 +130,7 @@ Object.assign(MalangWorld, {
     const B = o.box || g.boundingBox;
     im.matrixAutoUpdate = false;
     if (this._murah) im.material = Array.isArray(im.material) ? im.material.map(this._murah) : this._murah(im.material);
-    const t = { im, cx: (B.min.x + B.max.x) / 2, cz: (B.min.z + B.max.z) / 2, hx: (B.max.x - B.min.x) / 2, hz: (B.max.z - B.min.z) / 2, cast: !!o.cast, max: o.max, ground: !!o.ground, lantai: !!o.lantai, on: false, tunggu: false, d: 0 };
+    const t = { im, cx: (B.min.x + B.max.x) / 2, cz: (B.min.z + B.max.z) / 2, hx: (B.max.x - B.min.x) / 2, hz: (B.max.z - B.min.z) / 2, cast: !!o.cast, max: o.max, roboh: o.roboh, ground: !!o.ground, lantai: !!o.lantai, on: false, tunggu: false, d: 0 };
     if (this._sink) this._sink.subs.push(t);
     this.tiled.push(t);
   },
@@ -281,7 +281,7 @@ Object.assign(MalangWorld, {
     ['position', 'normal', 'color'].forEach((k) => g.setAttribute(k, new THREE.Float32BufferAttribute(new Float32Array(9).fill(0.001), 3))); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(6), 2));
     const satu = [S({ envMap: e, vertexColors: true }), S({ envMap: e, side: D }), S({ envMap: e, vertexColors: true, side: D }), S({ map: t, vertexColors: true, side: D }), S({ map: t, side: D }), S({ map: t, emissiveMap: t, side: D }), S({ map: t, emissiveMap: t, vertexColors: true, side: D }), S({ map: t, alphaTest: 0.35, vertexColors: true, side: D }), S({ map: t, emissiveMap: t, alphaTest: 0.4, side: D }), S({ vertexColors: true, side: D }), S({ side: D }), S({}), S({ flatShading: true }), S({ map: t, envMap: e, side: D }), new THREE.MeshBasicMaterial({ map: t }), new THREE.MeshBasicMaterial({ map: t, side: D }), new THREE.MeshBasicMaterial({})];
     if (World.quality !== 'low') { const n = Nyata.tex('stone_n'); satu.push(S({ map: t, normalMap: n, side: D }), S({ map: t, normalMap: n, vertexColors: true, side: D })); }
-    const banyak = [[S({ envMap: e, side: D }), 1], [S({ envMap: e, vertexColors: true, side: D }), 0], [S({ vertexColors: true }), 0], [S({ envMap: e, vertexColors: true }), 0], [S({}), 0], [S({ flatShading: true }), 0], [S({ flatShading: true }), 1]];
+    const banyak = [[S({ envMap: e, side: D }), 1], [S({ envMap: e, vertexColors: true, side: D }), 0], [S({ vertexColors: true }), 0], [S({ envMap: e, vertexColors: true }), 0], [S({}), 0], [S({ flatShading: true }), 0], [S({ flatShading: true }), 1], [S({ map: t }), 0]];
     const pasang = (m) => { m.receiveShadow = this.shadows; m.castShadow = this.shadows; m.frustumCulled = false; grp.add(m); }, mr = (m) => (this._murah ? this._murah(m) : m);
     satu.forEach((m) => pasang(new THREE.Mesh(g, mr(m))));
     [S({}), S({ envMap: e }), S({ vertexColors: true }), S({ vertexColors: true, envMap: e }), S({ map: t, envMap: e })].forEach((m) => { const q = new THREE.Mesh(g, m); q.frustumCulled = false; grp.add(q); }); // bagian mobil yang tidak menerima bayangan
