@@ -299,7 +299,7 @@ const MobilNyata = {
     if (st.kit === 2) [-1, 1].forEach((sd) => [wb, -wb].forEach((w) => { const g = []; for (let i = 0; i <= (lite ? 8 : 20); i++) { const a = Math.PI * i / (lite ? 8 : 20), f = (r, o) => { const z = w + r * Math.cos(a), y = R + r * Math.sin(a), yy = Math.min(y, d.deck(z) - 0.012), p = d.side(z, yy, o); p[0] *= sd; return p; }; g.push([f(Ra * 0.999, 0), f(Ra * 1.0, 0.03), f(Ra * 1.1, 0.026), f(Ra * 1.16, 0)]); } B.grid('paint', g, [sd, 0.1, 0]); }));
     const zs = tz + 0.2, ys = d.top(0, tz + 0.12)[1];
     if (st.spoiler === 1 || st.spoiler === 2) { const h = st.spoiler === 1 ? 0.035 : 0.085, w = 0.9; const g = []; for (let i = 0; i <= 12; i++) { const x = -w + 2 * w * i / 12, p = d.top(x, tz + 0.24), r = d.top(x, tz + 0.01), e = 1 - Math.pow(Math.abs(x) / w, 6) * 0.9; g.push([p, [r[0], r[1] + h * e, r[2] - 0.035], [r[0], r[1] + h * e - 0.02, r[2] - 0.035], [r[0], r[1] - 0.01, r[2]]]); } B.grid('paint', g, (p) => [0, 1, -0.3]); }
-    if (st.spoiler >= 3) {
+    if (st.spoiler === 3 || st.spoiler === 4) { // 5 ke atas: js/aksesori.js
       const h = st.spoiler === 3 ? 0.27 : 0.33, wing = (m, y, z, ch) => { const s = new THREE.Shape(); s.moveTo(ch / 2, 0); s.quadraticCurveTo(ch * 0.2, -0.045, -ch / 2, 0.03); s.lineTo(-ch / 2, 0.042); s.quadraticCurveTo(ch * 0.2, 0.0, ch / 2, 0.012); s.closePath(); const w = d.W * 0.94; B.geo(m, new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false, curveSegments: lite ? 3 : 8 }).translate(0, 0, -w / 2), 0, y, z, 0, -Math.PI / 2, 0); };
       wing(st.spoiler === 4 ? 'black' : 'paint', ys + h, zs - 0.06, 0.32); if (st.spoiler === 4) wing('paint', ys + h + 0.11, zs - 0.16, 0.2);
       [-1, 1].forEach((sd) => { B.box('black', sd * d.W * 0.27, ys + h / 2 - 0.02, zs, 0.022, h + 0.04, 0.13, 0.12); B.box('paint', sd * d.W * 0.47, ys + h + (st.spoiler === 4 ? 0.05 : 0.01), zs - 0.08, 0.016, st.spoiler === 4 ? 0.24 : 0.15, 0.36); });
@@ -383,6 +383,8 @@ const MobilNyata = {
     Object.keys(A.geo).forEach((k) => { const m = new THREE.Mesh(A.geo[k], mat(k)); m.castShadow = k === 'paint' || k === 'dark' || (!lite && (k === 'glass' || k === 'black')); if (k === 'glass') m.renderOrder = 2; body.add(m); });
     if (!lite) { const P = this.plat(); [[A.pl, 0, 0.0115], [A.plr, Math.PI, -0.0155]].forEach(([p, ry, o]) => { const m = new THREE.Mesh(P.geo, P.m); m.position.set(0, p[1], p[2] + o); m.rotation.y = ry; body.add(m); }); }
 
+    if (!lite) Aksesori.strip(paint, st, sh);
+    const sayapAktif = st.spoiler > 4 ? Aksesori.sayap(body, st.spoiler, d.W, d.top(0, d.tz + 0.12)[1], d.tz + 0.2, paint, lite) : null;
     // --- stiker samping & livery mengikuti lekuk bodi
     const decal = (g, m) => { const o = new THREE.Mesh(g, m); o.renderOrder = 1; body.add(o); };
     if (st.vinyl > 0 && !lite) { const tex = F.vinylTex(st.vinyl, st.vinylColor || '#ffffff', st.paint), vm = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: fin.rough, metalness: fin.metal * 0.5, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false, envMap: envM, envMapIntensity: 0.8 }); [-1, 1].forEach((sd) => decal(this.sideDecal(d, sd, -d.L * 0.42, d.L * 0.42, d.c + 0.06, d.belt - 0.05), vm)); }
@@ -416,7 +418,7 @@ const MobilNyata = {
     let beam = null;
     if (!opts.noBeam && (!World.T || World.T.beams)) { beam = new THREE.Mesh(new THREE.PlaneGeometry(9, 22), S.beamMat); beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.045, d.L / 2 + 11); root.add(beam); }
     const flames = lite ? [] : A.exP.map((p) => { const f = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.9, 8).rotateX(-Math.PI / 2), S.flameMat); f.position.set(p[0], p[1], p[2] - 0.47); f.visible = false; body.add(f); return f; });
-    root.userData = { body, wheels, tailMat, flames, glow, beam, len: d.L, wid: d.W, wr: sh.wr, liveryTexs };
+    root.userData = { sayapAktif, body, wheels, tailMat, flames, glow, beam, len: d.L, wid: d.W, wr: sh.wr, liveryTexs };
     return root;
   },
   // mobil lalu lintas: empat roda digabung jadi dua mesh

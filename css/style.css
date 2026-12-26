@@ -533,3 +533,9 @@ table.keys td { padding: 6px; border-bottom: 1px solid var(--line); font-weight:
 #tester .ts-note { margin: 8px 0 0; font-size: 11px; color: #6c7a90; }
 
 #g-content .m3d-note { margin: 4px 0 8px; padding: 8px 10px; border: 1px solid #00e5ff55; border-radius: 8px; background: #00e5ff12; color: #bfefff; }
+
+/* pilihan keyboard/gamepad di menu (js/tombol.js) */
+body.kb .nav { outline: 3px solid var(--cyan) !important; outline-offset: 2px; box-shadow: 0 0 18px rgba(0, 229, 255, 0.55) !important; }
+body.kb .item.nav, body.kb .ev-item.nav { outline-offset: -2px; background: rgba(0, 229, 255, 0.12); }
+.stat b.naik { color: var(--lime); }
+.stat b.turun { color: #ff6a5a; }

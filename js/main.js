@@ -25,6 +25,7 @@ const Input = {
     for (const g of pads) if (g && g.connected) { p = g; break; }
     this.pad = p;
     if (!p) return;
+    if (typeof MenuNav !== 'undefined' && MenuNav.gamepad(p)) { [1, 4, 5, 12].forEach((i) => { this._padPrev[i] = true; }); const st = !!(p.buttons[9] && p.buttons[9].pressed); if (st && !this._padPrev[9]) game.onKey('Escape'); this._padPrev[9] = st; return; }
     // B=reset, Y=kamera, LB/RB=gigi (RB juga masuk event), Back=peta, Start=menu, D-pad atas=Enter
     const map = { 1: 'KeyR', 3: 'KeyC', 4: 'KeyQ', 5: 'KeyE', 8: 'KeyM', 9: 'Escape', 12: 'Enter' };
     Object.keys(map).forEach((i) => {

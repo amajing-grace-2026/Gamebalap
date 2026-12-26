@@ -15,6 +15,7 @@ Object.assign(MalangWorld, {
     this.tiled = []; this.secs = new Map(); this.dekat = []; this.marks = [];
     this._antre = []; this._nyala = []; this._panas = []; this._sink = null; this._last = null; this._cepat = 0;
     this.stat = { buat: 0, buang: 0, maks: 0 };
+    this._lantaiMulai();
   },
   // ---- bagian & pekerjaannya
   _bagian(key, x0, x1, z0, z1) {
@@ -43,7 +44,7 @@ Object.assign(MalangWorld, {
     const mt = new Set();
     s.subs.forEach((t) => {
       if (t.on) World.scene.remove(t.im);
-      t.mati = true; this._freeGpu(t);
+      t.mati = true; if (t.lt) this._lupakan(t); this._freeGpu(t);
       (Array.isArray(t.im.material) ? t.im.material : [t.im.material]).forEach((m) => { if (m.milik) mt.add(m); });
     });
     mt.forEach((m) => { ['map', 'emissiveMap'].forEach((k) => { if (m[k] && m[k].milik) m[k].dispose(); }); m.dispose(); });
@@ -94,7 +95,7 @@ Object.assign(MalangWorld, {
     im.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + gR * Math.sqrt(s2));
     im.receiveShadow = !!opts.receive; im.castShadow = !!opts.cast;
     if (opts.depth) im.customDepthMaterial = opts.depth;
-    this._addTile(im, { cast: opts.cast, max: opts.max, box: { min: { x: x0, z: z0 }, max: { x: x1, z: z1 } } });
+    this._addTile(im, { lantai: opts.lantai, cast: opts.cast, max: opts.max, box: { min: { x: x0, z: z0 }, max: { x: x1, z: z1 } } });
   },
   // mesh sekota yang kecil datanya (jalan utama, trotoar, sungai) → dipotong per petak, tetap di RAM
   _chunk(scene, mesh, order) {
@@ -129,7 +130,7 @@ Object.assign(MalangWorld, {
     const B = o.box || g.boundingBox;
     im.matrixAutoUpdate = false;
     if (this._murah) im.material = Array.isArray(im.material) ? im.material.map(this._murah) : this._murah(im.material);
-    const t = { im, cx: (B.min.x + B.max.x) / 2, cz: (B.min.z + B.max.z) / 2, hx: (B.max.x - B.min.x) / 2, hz: (B.max.z - B.min.z) / 2, cast: !!o.cast, max: o.max, ground: !!o.ground, on: false, tunggu: false, d: 0 };
+    const t = { im, cx: (B.min.x + B.max.x) / 2, cz: (B.min.z + B.max.z) / 2, hx: (B.max.x - B.min.x) / 2, hz: (B.max.z - B.min.z) / 2, cast: !!o.cast, max: o.max, ground: !!o.ground, lantai: !!o.lantai, on: false, tunggu: false, d: 0 };
     if (this._sink) this._sink.subs.push(t);
     this.tiled.push(t);
   },
@@ -165,6 +166,7 @@ Object.assign(MalangWorld, {
     if (this._panas.length) { this._panas.forEach((t) => { t.im.frustumCulled = true; }); this._panas.length = 0; }
     if (loncat || this._tt <= 0) { this._tt = 0.2; this._pindai(x, z); this._lampuKota(x, z); }
     if (loncat) { this._kebut(170); this._cepat = 2; } else { this._cepat -= dt; this._cicil(this._cepat > 0 ? 9 : 2.2); }
+    this._lantaiTick(dt);
   },
   // satu lampu sorot kota dipakai bergantian oleh landmark terdekat (jumlah lampu tetap → shader tidak pernah disusun ulang)
   _titikLampu(g, y, warna, kuat, jauh) { (this._titik || (this._titik = [])).push({ x: g.position.x, y: g.position.y + y, z: g.position.z, warna, kuat, jauh }); },

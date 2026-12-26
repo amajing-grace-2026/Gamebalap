@@ -7,7 +7,7 @@
 <meta name="description" content="Game balap jalanan malam di browser: free roam, tuning, drift, drag, sirkuit dan sprint.">
 <link rel="preload" as="image" href="icons/sampul.webp" media="(min-aspect-ratio: 1/1)" fetchpriority="high">
 <link rel="preload" as="image" href="icons/sampul-hp.webp" media="(max-aspect-ratio: 1/1)" fetchpriority="high">
-<link rel="stylesheet" href="css/style.css?v=243b3b15">
+<link rel="stylesheet" href="css/style.css?v=67c09946">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#07050f">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -177,7 +177,7 @@ addEventListener('click', function (e) { var b = e.target.closest && e.target.cl
   </div>
   <div class="g-right panel" id="g-stats"></div>
   <div class="g-bottom">
-    <span class="hint">Seret layar untuk memutar mobil</span>
+    <span class="hint">Seret layar untuk memutar mobil · Keyboard: panah pilih, Enter pasang, Tab ganti bagian, Esc kembali</span>
     <button id="g-back" class="btn primary">KEMBALI KE JALAN ▶</button>
   </div>
 </div>
@@ -300,8 +300,9 @@ addEventListener('click', function (e) { var b = e.target.closest && e.target.cl
       <tr><td><kbd>M</kbd></td><td>Peta & daftar event</td></tr>
       <tr><td><kbd>T</kbd></td><td>Lagu berikutnya</td></tr>
       <tr><td><kbd>Esc</kbd>/<kbd>P</kbd></td><td>Menu jeda</td></tr>
+      <tr><td>Di menu</td><td>Panah pindah pilihan · Enter pilih · Tab ganti bagian · Esc kembali</td></tr>
     </table>
-    <p class="small muted">Gamepad (Xbox/PS) juga didukung: RT gas, LT rem, A nitro, X rem tangan, RB/LB ganti gigi, Y kamera, Start menu.</p>
+    <p class="small muted">Gamepad (Xbox/PS) juga didukung: RT gas, LT rem, A nitro, X rem tangan, RB/LB ganti gigi, Y kamera, Start menu. Di menu: D-pad pindah, A pilih, B kembali.</p>
     <p class="small muted"><b>Tips drag:</b> gas saat hitung mundur agar jarum RPM di zona hijau untuk START SEMPURNA, lalu oper gigi saat lampu shift menyala hijau.</p>
     <p class="small muted"><b>Peta Kota Malang:</b> jalan, denah bangunan &amp; nama tempat © OpenStreetMap contributors; sebagian denah bangunan © Microsoft Building Footprints (keduanya lisensi ODbL, openstreetmap.org/copyright); ketinggian dari SRTM via Mapzen/AWS Terrain Tiles.</p>
     <button class="btn ghost" data-close="help">TUTUP</button>
@@ -330,7 +331,7 @@ window.NR_KOTA = [
   'js/traffic.js?v=e60a9bb2',
   'js/rusak.js?v=7824d28c',
   'js/glb.js?v=c1adcfa5',
-  'js/malang-nyata.js?v=94fe50c4',
+  'js/malang-nyata.js?v=f625468c',
   'js/malang-dieng.js?v=f5dbf1e6',
   'js/malang-langsep.js?v=75dd544a',
   'js/malang-ijen.js?v=cedb24c9',
@@ -338,11 +339,13 @@ window.NR_KOTA = [
   'js/malang-kawi.js?v=2a6d3d77',
   'js/malang-kawi2.js?v=2a7e9e59',
   'js/malang-hakim.js?v=1d34a95e',
-  'js/world-malang.js?v=a2cc321f',
-  'js/malang-muat.js?v=b6156110',
+  'js/malang-merdeka.js?v=2120a54d',
+  'js/world-malang.js?v=5fb8bacc',
+  'js/malang-muat.js?v=6227f3ca',
+  'js/malang-lantai.js?v=28f48f58',
   'js/malang-paket.js?v=4c1bcc0d',
   'js/post.js?v=7e6a09ab',
-  'js/race.js?v=db824590',
+  'js/race.js?v=7c2bba80',
   'js/designer.js?v=1bff8182',
   'js/gps.js?v=74b50c41',
   'js/tester.js?v=f08e8e1a',
@@ -375,16 +378,18 @@ window.NR_JAUH = 'js/malang-jauh.js?v=a9d5f686';
 <script defer onload="NR_UNDUH()" src="js/pustaka/three.min.js?v=15ed3c8d"></script>
 <script defer src="js/config.js?v=cd11bb5e"></script>
 <script defer src="js/utils.js?v=5fe2ebf7"></script>
-<script defer src="js/data.js?v=a93f2082"></script>
+<script defer src="js/data.js?v=27d553ff"></script>
 <script defer src="js/db.js?v=36cacacf"></script>
 <script defer src="js/audio.js?v=a1bf138a"></script>
 <script defer src="js/world.js?v=37bc839a"></script>
-<script defer src="js/car.js?v=290cdc36"></script>
-<script defer src="js/mobil-nyata.js?v=93c81472"></script>
+<script defer src="js/car.js?v=3e6201e5"></script>
+<script defer src="js/mobil-nyata.js?v=242c9c49"></script>
+<script defer src="js/aksesori.js?v=a74cf1b4"></script>
 <script defer src="js/showroom.js?v=bf36ddb6"></script>
 <script defer src="js/footer.js?v=8da00ccb"></script>
-<script defer src="js/ui.js?v=647b18e8"></script>
-<script defer src="js/main.js?v=2000ef5f"></script>
+<script defer src="js/ui.js?v=bd8d9fe6"></script>
+<script defer src="js/tombol.js?v=d0198228"></script>
+<script defer src="js/main.js?v=6ec109bd"></script>
 <!-- Amajing Portal: catat waktu main, rekor, koin. Hanya aktif di situs yang punya folder portal. -->
 <script>window.AMJ_GAME='neonrush';if(location.protocol.indexOf('http')===0&&location.pathname.split('/').length>2)(function(d){var s=d.createElement('script');s.async=true;s.src='../5bip-xdq3-ghj1/sdk.js?h='+Math.floor(Date.now()/864e5);d.head.appendChild(s)})(document)</script>
 </body>

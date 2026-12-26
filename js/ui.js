@@ -244,9 +244,10 @@ const UI = {
 
   statBars(st, cmp) {
     const r = st.rating;
-    return [['Akselerasi', 'accel'], ['Top Speed', 'top'], ['Handling', 'handling'], ['Nitro', 'nitro']].map(([n, k]) => {
+    return [['Akselerasi', 'accel'], ['Top Speed', 'top'], ['Handling', 'handling'], ['Daya Tekan', 'aero'], ['Nitro', 'nitro']].map(([n, k]) => {
       const up = cmp && cmp.rating[k] > r[k] + 0.01 ? `<u style="width:${cmp.rating[k] * 10}%"></u>` : '';
-      return `<div class="stat"><span>${n}</span><div class="bar">${up}<i style="width:${r[k] * 10}%"></i></div><b>${(cmp ? cmp.rating[k] : r[k]).toFixed(1)}</b></div>`;
+      const beda = cmp ? cmp.rating[k] - r[k] : 0;
+      return `<div class="stat"><span>${n}</span><div class="bar">${up}<i style="width:${Math.min(r[k], cmp ? cmp.rating[k] : 10) * 10}%"></i></div><b class="${beda > 0.04 ? 'naik' : beda < -0.04 ? 'turun' : ''}">${(cmp ? cmp.rating[k] : r[k]).toFixed(1)}</b></div>`;
     }).join('');
   },
 
@@ -779,11 +780,15 @@ const UI = {
     this.renderStats(e);
   },
   renderStats(e, cmp) {
-    const car = DATA.carById(e.model), st = DATA.computeStats(e);
+    const car = DATA.carById(e.model);
+    let st = DATA.computeStats(e);
+    // tab TAMPILAN: bandingkan rancangan dengan yang terpasang sekarang
+    if (this.gTab === 'style' && !cmp && this.styleDraft && this.isOpen('garage')) { cmp = st; st = DATA.computeStats(this.curEntry()); }
     this.$('g-stats').innerHTML = `
       <div class="car-name">${car.name}<span class="car-cls cls-${car.cls}">${car.cls}</span></div>
       <div class="desc">${car.desc}</div>${this.statBars(st, cmp)}
       <div class="kv"><span>Top speed</span><b>${Math.round((cmp || st).top * 3.6)} km/j</b></div>
+      <div class="kv"><span>Aerodinamika</span><b>${(cmp || st).df.toFixed(1)} tekan · ${(cmp || st).drag.toFixed(1)} hambat</b></div>
       <div class="kv"><span>Kapasitas NOS</span><b>${(cmp || st).nitroCap.toFixed(1)} dtk</b></div>
       <div class="kv"><span>Rating total</span><b>${(cmp || st).overall.toFixed(1)}</b></div>`;
   },
@@ -791,6 +796,7 @@ const UI = {
   renderStyle() {
     const e = this.curEntry();
     const S = DATA.STYLE, P = S.prices;
+    e.style.strip = e.style.strip || 0; e.style.stripColor = e.style.stripColor || '#ffffff'; // simpanan lama belum punya strip
     if (!this.styleDraft) this.styleDraft = JSON.parse(JSON.stringify(e.style));
     const dr = this.styleDraft, cur = e.style;
     const cost = this.styleCost(cur, dr);
@@ -798,12 +804,14 @@ const UI = {
       ? `<div class="sw ${dr[field] === c ? 'sel' : ''}" style="background:${c}" data-f="${field}" data-v="${c}"></div>`
       : `<div class="sw none ${!dr[field] ? 'sel' : ''}" data-f="${field}" data-v="" title="Tanpa"></div>`).join('');
     const chips = (field, list, pr) => list.map((n, i) => `<button class="chip ${dr[field] === i ? 'sel' : ''}" data-f="${field}" data-n="${i}">${n}${pr && pr[i] ? ' · $' + pr[i] : ''}</button>`).join('');
+    const VC = ['#ffffff', '#111111', '#ff2bd6', '#00e5ff', '#ffd400', '#7cff00', '#e8173c', '#ff6a00', '#7a2cff'];
     const box = this.$('g-content');
     // mobil model 3D (.glb Blender): bentuk bodi, sayap & detail sudah bawaan desainnya →
-    // livery, spoiler, body kit & vinyl tidak bisa dipasang; cat, finishing, velg, neon & kaca film tetap bisa
+    // livery, body kit & vinyl tidak bisa dipasang; cat, strip, sayap, finishing, velg, neon & kaca film tetap bisa
     const m3d = !!(window.GAME_CONFIG && GAME_CONFIG.CUSTOM_MODELS && GAME_CONFIG.CUSTOM_MODELS[e.model]);
+    const keep = box.scrollTop; // dibaca sebelum isi diganti supaya daftar tidak meloncat ke atas
     box.innerHTML = `
-      ${m3d ? `<div class="sub m3d-note">Mobil model 3D: sayap, bodi & detailnya sudah bawaan desain. Yang bisa diubah: cat, finishing, velg, neon bawah & kaca film.</div>` : `
+      ${m3d ? `<div class="sub m3d-note">Mobil model 3D: bodi & livery bawaan desain. Yang bisa diubah: cat, strip, sayap, finishing, velg, neon bawah & kaca film.</div>` : `
       <div class="sec">DESAIN SENDIRI (LIVERY) <small>$${P.livery}</small></div>
       <div class="sub">${e.style.custom ? '✔ Mobil ini memakai desain buatanmu.' : 'Gambar livery sendiri atau impor gambar PNG/JPG.'}</div>
       <button class="btn sm cyan livery-btn" id="sty-design">🎨 BUKA STUDIO DESAIN</button>`}
@@ -811,19 +819,24 @@ const UI = {
       <div class="swatches">${sw('paint', S.paints)}<input type="color" id="pc-custom" value="${dr.paint}" title="Warna bebas"></div>
       <div class="sec">FINISHING <small>$${P.finish}</small></div>
       <div class="chips">${S.finishes.map((f) => `<button class="chip ${dr.finish === f.id ? 'sel' : ''}" data-fin="${f.id}">${f.name}</button>`).join('')}</div>
+      <div class="sec">STRIP BODI</div>
+      <div class="chips">${chips('strip', S.strips, P.strip)}</div>
+      ${dr.strip ? `<div class="sec">WARNA STRIP <small>$${P.stripColor}</small></div>
+      <div class="swatches">${sw('stripColor', VC)}</div>` : ''}
+      <div class="sec">SAYAP</div>
+      <div class="chips">${chips('spoiler', m3d ? ['Bawaan', ...S.spoilers.slice(1)] : S.spoilers, P.spoiler)}</div>
+      <div class="sub">${this.ketAero({ model: e.model, style: dr })}</div>
       <div class="sec">VELG <small>$${P.rim}</small></div>
       <div class="swatches">${sw('rim', S.rims)}</div>
       <div class="sec">NEON BAWAH <small>$${P.glow}</small></div>
       <div class="swatches">${sw('glow', S.glows)}</div>
       ${m3d ? '' : `
-      <div class="sec">SPOILER</div>
-      <div class="chips">${chips('spoiler', S.spoilers, P.spoiler)}</div>
       <div class="sec">BODY KIT</div>
       <div class="chips">${chips('kit', S.kits, P.kit)}</div>
       <div class="sec">VINYL / STIKER <small>$${P.vinyl}</small></div>
       <div class="chips">${chips('vinyl', S.vinyls)}</div>
       <div class="sec">WARNA VINYL <small>$${P.vinylColor}</small></div>
-      <div class="swatches">${sw('vinylColor', ['#ffffff', '#111111', '#ff2bd6', '#00e5ff', '#ffd400', '#7cff00', '#e8173c', '#ff6a00', '#7a2cff'])}</div>`}
+      <div class="swatches">${sw('vinylColor', VC)}</div>`}
       <div class="sec">KACA FILM <small>$${P.tint}</small></div>
       <div class="chips">${chips('tint', S.tints)}</div>
       <div class="style-foot"><span class="cost">${cost ? 'Biaya: ' + U.fmtMoney(cost) : 'Tidak ada perubahan'}</span>
@@ -849,9 +862,13 @@ const UI = {
       this.styleDraft = null;
       this.renderStyle(); this.wallet();
     };
-    const keep = box.scrollTop;
     this.previewEntry({ uid: e.uid, model: e.model, up: e.up, style: dr });
     box.scrollTop = keep;
+  },
+  // penjelasan singkat efek sayap yang sedang dipilih
+  ketAero(e) {
+    const a = DATA.aero(e), K = ['Bagasi polos, paling ringan menembus angin.', 'Bibir tipis, sedikit lebih stabil.', 'Buntut terangkat, seimbang.', 'Sayap balap, menikung lebih lengket.', 'Dua bilah, lengket tetapi agak berat di lintasan lurus.', 'Tiang menggantung: daya tekan besar, hambatan kecil.', 'Sayap curam gaya reli, mantap di jalan sempit.', 'Paling lengket di tikungan, top speed paling berkurang.', 'Sirip penstabil, hampir tanpa hambatan.', 'Naik sendiri saat ngebut dan tegak jadi rem udara saat mengerem.'][e.style.spoiler || 0];
+    return `${e.style.spoiler || !DATA.AERO.bawaan[e.model] ? K : 'Sayap bawaan desain mobil ini.'} Daya tekan ${a.df.toFixed(1)}: cengkeraman +${Math.round(a.df * 1.8)}% saat ngebut. Hambatan ${a.drag.toFixed(1)}: top speed −${(a.drag * 0.5).toFixed(1)}%.`;
   },
   styleCost(a, b) {
     const P = DATA.STYLE.prices;
@@ -861,6 +878,8 @@ const UI = {
     if (a.rim !== b.rim) c += P.rim;
     if ((a.glow || null) !== (b.glow || null) && b.glow) c += P.glow;
     if (a.spoiler !== b.spoiler) c += P.spoiler[b.spoiler];
+    if ((a.strip || 0) !== (b.strip || 0)) c += P.strip[b.strip];
+    if (a.stripColor !== b.stripColor && b.strip) c += P.stripColor;
     if (a.kit !== b.kit) c += P.kit[b.kit];
     if (a.vinyl !== b.vinyl && b.vinyl) c += P.vinyl;
     if (a.vinylColor !== b.vinylColor && b.vinyl) c += P.vinylColor;

@@ -78,16 +78,17 @@ DATA.STYLE = {
   ],
   rims: ['#c9ced6', '#1a1a1a', '#d4a017', '#ff2bd6', '#00e5ff', '#e8173c', '#7cff00', '#ffffff'],
   glows: [null, '#00e5ff', '#ff2bd6', '#7a2cff', '#7cff00', '#ff6a00', '#ffd400', '#e8173c', '#ffffff'],
-  spoilers: ['Tanpa', 'Lip', 'Ducktail', 'GT Wing', 'Twin Deck'],
+  spoilers: ['Tanpa', 'Lip', 'Ducktail', 'GT Wing', 'Twin Deck', 'Leher Angsa', 'Sayap Reli', 'Time Attack', 'Sirip Hiu', 'Sayap Aktif'],
   kits: ['Standar', 'Street Kit', 'Wide Body'],
   vinyls: ['Tanpa', 'Garis Balap', 'Petir', 'Lidah Api', 'Pecahan Kaca', 'Nomor Balap', 'Gelombang'],
+  strips: ['Tanpa', 'Garis Ganda', 'Garis Tunggal', 'Garis Samping Kiri', 'Garis Balap + Pin', 'Strip Pintu', 'Panah Kap', 'Sayatan Samping', 'Kotak Catur', 'Dua Warna', 'Gradasi Belakang', 'Loreng'],
   tints: ['Bening', 'Ringan', 'Gelap', 'Hitam Pekat'],
-  prices: { paint: 400, finish: 600, rim: 500, glow: 1500, spoiler: [0, 700, 1100, 1900, 2400], kit: [0, 2200, 4200], vinyl: 1000, vinylColor: 300, tint: 300, livery: 1500 },
+  prices: { paint: 400, finish: 600, rim: 500, glow: 1500, spoiler: [0, 700, 1100, 1900, 2400, 3800, 2900, 5200, 1500, 6500], strip: [0, 700, 700, 700, 900, 700, 900, 900, 1100, 1200, 1200, 1400], stripColor: 300, kit: [0, 2200, 4200], vinyl: 1000, vinylColor: 300, tint: 300, livery: 1500 },
 };
 
 DATA.defaultStyle = (paint) => ({
   paint: paint || '#e8173c', finish: 'gloss', rim: '#c9ced6', glow: null,
-  spoiler: 0, kit: 0, vinyl: 0, vinylColor: '#ffffff', tint: 1,
+  spoiler: 0, kit: 0, vinyl: 0, vinylColor: '#ffffff', strip: 0, stripColor: '#ffffff', tint: 1,
 });
 
 DATA.newCarEntry = (model, paint) => ({
@@ -99,6 +100,18 @@ DATA.newCarEntry = (model, paint) => ({
 DATA.partPrice = (carEntry, part, level) => {
   const car = DATA.carById(carEntry.model);
   return Math.round(DATA.PARTS[part].prices[level - 1] * (DATA.CLASS_FACTOR[car.cls] || 1) / 50) * 50;
+};
+
+// Aerodinamika [daya tekan, hambatan udara]. Daya tekan menambah cengkeraman saat ngebut, hambatan mengurangi top speed.
+DATA.AERO = {
+  spoiler: [[0, 0], [1.5, 0.5], [2.5, 1], [5, 2.5], [6.5, 4], [6, 2.5], [5.5, 3.5], [10, 6], [2, 0.3], [5.5, 1.2]],
+  kit: [[0, 0], [1, 0.2], [2, 0.9]],
+  bawaan: { arus: [3.5, 1.5], orion26: [1.5, 0.5] }, // mobil yang sudah bersayap dari desainnya
+};
+DATA.aero = (entry) => {
+  const s = entry.style || {}, k = DATA.AERO.kit[s.kit || 0] || [0, 0];
+  const w = s.spoiler ? DATA.AERO.spoiler[s.spoiler] || [0, 0] : DATA.AERO.bawaan[entry.model] || [0, 0];
+  return { df: w[0] + k[0], drag: w[1] + k[1], aktif: s.spoiler === 9 };
 };
 
 // Statistik akhir mobil setelah upgrade
@@ -116,10 +129,14 @@ DATA.computeStats = (entry) => {
     shiftTime: 0.34 - 0.07 * L('gearbox'),
     gears: 6,
   };
+  const ae = DATA.aero(entry);
+  st.df = ae.df; st.drag = ae.drag; st.aeroAktif = ae.aktif;
+  st.top *= 1 - st.drag * 0.005;
   st.rating = {
     accel: U.clamp(((st.accel - 4.5) / 9.5) * 10, 0.5, 10),
     top: U.clamp(((st.top * 3.6 - 150) / 190) * 10, 0.5, 10),
-    handling: U.clamp(((st.grip * st.steer - 0.75) / 0.9) * 10, 0.5, 10),
+    handling: U.clamp(((st.grip * (1 + st.df * 0.006) * st.steer - 0.75) / 0.9) * 10, 0.5, 10),
+    aero: U.clamp(st.df / 1.2, 0, 10),
     nitro: U.clamp((st.nitroCap * st.nitroPow) / 6, 0.5, 10),
   };
   st.overall = (st.rating.accel + st.rating.top + st.rating.handling + st.rating.nitro) / 4;

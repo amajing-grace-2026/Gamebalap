@@ -183,7 +183,7 @@ const Race = {
       const entry = DATA.newCarEntry(model, U.pick(DATA.STYLE.paints));
       Object.keys(entry.up).forEach((p) => { entry.up[p] = Math.min(3, lv + (ev.tier > 1 && Math.random() < 0.25 ? 1 : 0)); });
       entry.style.glow = U.pick(DATA.STYLE.glows.slice(1));
-      entry.style.spoiler = U.randi(0, 4);
+      entry.style.spoiler = U.randi(0, 8);
       entry.style.kit = U.randi(0, 2);
       entry.style.vinyl = U.randi(0, 6);
       entry.style.finish = U.pick(DATA.STYLE.finishes).id;

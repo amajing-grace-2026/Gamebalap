@@ -24,14 +24,14 @@ const MalangWorld = {
     Nyata.Langsep.prep(this); yield; // Jl. Raya Langsep
     Nyata.Ijen.prep(this); yield; // bulevar Jl. Besar Ijen
     Nyata.Balapan.prep(this); yield; // Simpang Balapan
-    Nyata.Kawi.prep(this); yield; Nyata.KawiT.prep(this); yield; Nyata.Hakim.prep(this); yield; // Jl. Kawi Atas & Jl. Kawi
+    Nyata.Kawi.prep(this); yield; Nyata.KawiT.prep(this); yield; Nyata.Hakim.prep(this); yield; Nyata.Merdeka.prep(this); yield; // Jl. Kawi, Jl. Arif Rahman Hakim, Jl. Merdeka
     this._prepTerrain(); yield;
     this._prepRoads(); yield;
     this._customIjen(); yield;
     if (Nyata.Cyber.on) {
       this.clears = (this.clears || []).concat(Nyata.Cyber.clears);
       let B = this.extraBoxes || [];
-      for (const k of ['Cyber', 'Dieng', 'Langsep', 'Ijen', 'Balapan', 'Kawi', 'KawiT', 'Hakim']) { B = B.concat(Nyata[k].boxes()); yield; }
+      for (const k of ['Cyber', 'Dieng', 'Langsep', 'Ijen', 'Balapan', 'Kawi', 'KawiT', 'Hakim', 'Merdeka']) { B = B.concat(Nyata[k].boxes()); yield; }
       this.extraBoxes = B;
     }
     this._prepAlun(); yield;
@@ -193,17 +193,21 @@ const MalangWorld = {
     const lx = Math.cos(h), lz = -Math.sin(h); // kiri
     // jarak sampel panjang = rata-rata spasial (tanpa jeda waktu), jadi mobil tidak oleng di kecepatan tinggi
     const a = Math.max(2.8, len * 0.5), b = wid * 0.4;
-    const c = this.surface(x, z);
+    const lihat = (px, pz) => { const s = this.surface(px, pz), t = this._lantai(px, pz); return t != null && t > s.y ? { y: t, seg: s.seg } : s; }; // tidak pernah di bawah permukaan yang digambar
+    const c = lihat(x, z);
     // titik sampel yang jatuh ke rumput/tepi saat mobil masih di aspal diabaikan (tidak menyentak)
-    const at = (sx, sz) => { const s = this.surface(sx, sz); return c.seg && !s.seg ? null : s.y; };
+    const at = (sx, sz) => { const s = lihat(sx, sz); return c.seg && !s.seg ? null : s.y; };
     let yf = at(x + fx * a, z + fz * a), yb = at(x - fx * a, z - fz * a);
     if (yf == null) yf = yb == null ? c.y : 2 * c.y - yb;
     if (yb == null) yb = 2 * c.y - yf;
-    let yl = at(x + lx * b, z + lz * b), yr = at(x - lx * b, z - lz * b);
-    if (yl == null) yl = c.y; if (yr == null) yr = c.y;
+    // roda samping: naik kanstin/trotoar ikut memiringkan bodi, selisih besar (tebing, parit) diabaikan
+    const sisi = (k) => { const s = lihat(x + lx * b * k, z + lz * b * k).y; return Math.abs(s - c.y) < 0.4 ? s : c.y; }, yl = sisi(1), yr = sisi(-1), roll = U.clamp(Math.atan((yl - yr) / (2 * b)), -0.08, 0.08), rb = Math.tan(roll) * b;
     const grade = U.clamp((yf - yb) / (2 * a), -0.25, 0.25);
+    let y = c.y * 0.5 + (yf + yb) * 0.25; const r = len * 0.31; // di puncak tanjakan rata-rata di atas lebih rendah dari jalan: angkat sampai roda tidak terbenam
+    y = Math.max(y, c.y - 0.01); const y0 = c.y + 0.45;
+    for (let k = 0; k < 4; k++) { const u = k < 2 ? r : -r, v = k & 1 ? b : -b, h = lihat(x + fx * u + lx * v, z + fz * u + lz * v).y; if (h < y0) y = Math.max(y, h - grade * u - (k & 1 ? rb : -rb) - 0.01); }
     return {
-      y: c.y * 0.5 + (yf + yb) * 0.25, grade, pitch: Math.atan(grade), roll: U.clamp(Math.atan((yl - yr) / (2 * b)), -0.06, 0.06),
+      y, grade, pitch: Math.atan(grade), roll,
       onRoad: !!c.seg, seg: c.seg,
     };
   },
@@ -332,9 +336,10 @@ const MalangWorld = {
     a /= S.length;
     const b = sxh / sxx, c = szh / szz;
     this.alunPlane = (lx, lz) => a + b * lx + c * lz;
+    if (Nyata.Merdeka.on) this.alunPlane = (lx, lz) => { const w = this._alunWorld(lx, lz); return Nyata.Merdeka.bidang(w.x, w.z); }; // mengikuti tinggi jalan di sekelilingnya
     for (let j = 0; j < T.nz; j++) for (let i = 0; i < T.nx; i++) {
       const l = this._alunLocal(T.x0 + i * T.step, T.z0 + j * T.step);
-      if (Math.abs(l.x) <= A.hw + 4 && Math.abs(l.z) <= A.hd + 4) T.h[j * T.nx + i] = this.alunPlane(l.x, l.z);
+      if (!Nyata.Merdeka.on && Math.abs(l.x) <= A.hw + 4 && Math.abs(l.z) <= A.hd + 4) T.h[j * T.nx + i] = this.alunPlane(l.x, l.z);
     }
     // 2) rumah/pohon acak dari OSM dikosongkan di taman, masjid & gereja
     const G = this.GEREJA || [-99, -55]; // letak gereja (digeser ke tepi Jl. Arif Rahman Hakim bila kawasan itu aktif)
@@ -346,7 +351,7 @@ const MalangWorld = {
     // 3) tabrakan: masjid, gereja, kolam air mancur (oktagon dari dua kotak)
     const box = (lx, lz, hw, hd, extra = 0) => { const w = this._alunWorld(lx, lz), r = A.rot + extra; return { x: w.x, z: w.z, hw, hd, c: Math.cos(r), s: Math.sin(r) }; };
     this.extraBoxes = (this.extraBoxes || []).concat([
-      box(-102.5, 5, 20, 17), box(G[0] + 1.5, G[1], 17.2, 8),
+      ...(Nyata.Merdeka.on ? [] : [box(-102.5, 5, 20, 17)]), box(G[0] + 1.5, G[1], 17.2, 8),
       Object.assign(box(0, 0, 10.4, 10.4), { r: 10.4 }),
     ]);
   },
@@ -358,6 +363,7 @@ const MalangWorld = {
       const g = src.clone(true);
       g.position.set(A.x, 0, A.z); g.rotation.y = A.rot; g.updateMatrixWorld(true);
       const gj = this.GEREJA && g.getObjectByName('Gereja_Immanuel'); if (gj) gj.position.set(this.GEREJA[0], gj.position.y, this.GEREJA[1]);
+      if (Nyata.Merdeka.on) g.children.filter((n) => /^(Pohon_|Ground_Grass|Masjid_)/.test(n.name)).forEach((n) => g.remove(n)); // pohon, rumput & masjid dibuat oleh malang-merdeka.js
       const mats = new Map(), v = new THREE.Vector3(), inv = new THREE.Matrix4();
       const tint = (m) => {
         if (!mats.has(m)) {
@@ -695,7 +701,7 @@ const MalangWorld = {
           const st = (k, f) => {
             const a = P[ch[k]], b = P[ch[Math.min(n - 1, k + 1)]], u = nrm(k), w = nrm(Math.min(n - 1, k + 1)); let nx = u[0] + (w[0] - u[0]) * f, nz = u[1] + (w[1] - u[1]) * f; const L = Math.hypot(nx, nz) || 1; nx *= sd / L; nz *= sd / L;
             const p = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f], X = (o) => p[0] + nx * (hw + o), Z = (o) => p[2] + nz * (hw + o);
-            const ok = !this._otherRoad(X(0.5), Z(0.5), r) && !this._otherRoad(X(SW), Z(SW), r) && !this._otherRoad(X(SW / 2), Z(SW / 2), r) && !Dg.cut(X(0.5), Z(0.5));
+            const ok = !this._otherRoad(X(0.5), Z(0.5), r) && !this._otherRoad(X(SW), Z(SW), r) && !this._otherRoad(X(SW / 2), Z(SW / 2), r) && !Dg.cut(X(0.5), Z(0.5)) && !(r.mrd && Nyata.Merdeka.cut(X(0.5), Z(0.5)));
             // jalur kembar: sela di antara dua arah = median tanah berpohon, bukan trotoar
             let gap = 0; if (ok) for (let g = SW + 0.4; g < 9 && !gap; g += 0.6) if (this._otherRoad(X(g), Z(g), r)) gap = g;
             // ujung median membulat: sisakan ruang untuk lengkungannya
@@ -740,12 +746,13 @@ const MalangWorld = {
     // tambalan aspal di persimpangan
     {
       const cnt = new Map(), wOf = new Map();
-      D.roads.forEach((r) => r.chain.forEach((i) => { cnt.set(i, (cnt.get(i) || 0) + 1); wOf.set(i, Math.max(wOf.get(i) || 0, r.w)); }));
+      const mir = new Map(); // kemiringan jalan di simpul: [xx, xz, zz, xy, zy]
+      D.roads.forEach((r) => r.chain.forEach((i, e) => { cnt.set(i, (cnt.get(i) || 0) + 1); wOf.set(i, Math.max(wOf.get(i) || 0, r.w)); let q = mir.get(i); if (!q) mir.set(i, (q = [0, 0, 0, 0, 0])); [e - 1, e + 1].forEach((k) => { if (k < 0 || k >= r.chain.length) return; const a = P[i], b = P[r.chain[k]], l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, x = (b[0] - a[0]) / l, z = (b[2] - a[2]) / l, y = (b[1] - a[1]) / l; q[0] += x * x; q[1] += x * z; q[2] += z * z; q[3] += x * y; q[4] += z * y; }); }));
       const jn = [...cnt.entries()].filter(([i, c]) => c >= 2 && !Nyata.Dieng.onPlate(P[i][0], P[i][2])).map(([i]) => i);
       this._tiled(scene, new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2),
         asph0, jn.length,
-        (k, m) => { const p = P[jn[k]], r = wOf.get(jn[k]) / 2 + 0.6; m.makeScale(r, 1, r).setPosition(p[0], p[1] + 0.085, p[2]); },
-        { receive: shadows });
+        (k, m) => { const p = P[jn[k]], r = wOf.get(jn[k]) / 2 + 0.6; const q = mir.get(jn[k]), a = q[0] + 0.02, b = q[1], c = q[2] + 0.02, d = a * c - b * b, gx = U.clamp((q[3] * c - q[4] * b) / d, -0.2, 0.2), gz = U.clamp((q[4] * a - q[3] * b) / d, -0.2, 0.2); m.set(r, 0, 0, p[0], gx * r, 1, gz * r, p[1] + 0.085, 0, 0, r, p[2], 0, 0, 0, 1); }, // tambalan ikut miring bersama jalan
+        { receive: shadows, lantai: true });
     }
     yield;
     // jalan kampung / jalan lain
@@ -832,7 +839,7 @@ const MalangWorld = {
     yield;
     // ---- pohon
     {
-      const Tr = D.trees.filter((t) => !this._cleared(t[0], t[2], 0)), palms = Tr.filter((t) => t[3]), rest = Tr.filter((t) => !t[3]);
+      const Tr = D.trees.filter((t) => t.taman || !this._cleared(t[0], t[2], 0)), palms = Tr.filter((t) => t[3]), rest = Tr.filter((t) => !t[3]);
       Nyata.trees(this, scene, rest, dark, shadows);
       if (palms.length) Nyata.palms(this, scene, palms, dark, shadows);
     }
@@ -844,7 +851,7 @@ const MalangWorld = {
     Nyata.Cyber.build(this, scene, dark, shadows, night); yield;
     Nyata.Dieng.build(this, scene, dark, shadows, night, tint); yield;
     Nyata.Langsep.build(this, scene, dark, shadows, night, tint); yield;
-    Nyata.Ijen.build(this, scene, dark, shadows, night, tint); yield; Nyata.Balapan.build(this, scene, dark, shadows, night, tint); yield; Nyata.Kawi.build(this, scene, dark, shadows, night, tint); yield; Nyata.KawiT.build(this, scene, dark, shadows, night, tint); yield; Nyata.Hakim.build(this, scene, dark, shadows, night, tint); yield;
+    Nyata.Ijen.build(this, scene, dark, shadows, night, tint); yield; Nyata.Balapan.build(this, scene, dark, shadows, night, tint); yield; Nyata.Kawi.build(this, scene, dark, shadows, night, tint); yield; Nyata.KawiT.build(this, scene, dark, shadows, night, tint); yield; Nyata.Hakim.build(this, scene, dark, shadows, night, tint); yield; Nyata.Merdeka.build(this, scene, dark, shadows, night, tint); yield;
 
     yield;
     // ---- landmark (sementara kotak + papan nama; detail menyusul dari foto)
@@ -1004,6 +1011,7 @@ const MalangWorld = {
         const ls = { k, ch, p, tx, tz, nx: -tz * side, nz: tx * side, hw: r.w / 2 };
         if (Nyata.Balapan.dalam(p[0] + ls.nx * (ls.hw + 0.9), p[2] + ls.nz * (ls.hw + 0.9), 1)) { ls.nx = -ls.nx; ls.nz = -ls.nz; if (Nyata.Balapan.dalam(p[0] + ls.nx * (ls.hw + 0.9), p[2] + ls.nz * (ls.hw + 0.9), 1)) continue; } // jangan berdiri di pelataran aspal
         const hal = (q) => this._otherRoad(p[0] + q.nx * (q.hw + 0.9), p[2] + q.nz * (q.hw + 0.9), r); if (hal(ls)) { ls.nx = -ls.nx; ls.nz = -ls.nz; if (hal(ls)) continue; } // jangan berdiri di jalan lain
+        if (r.mrd && Nyata.Merdeka.cut(p[0] + ls.nx * (ls.hw + 0.9), p[2] + ls.nz * (ls.hw + 0.9))) { ls.nx = -ls.nx; ls.nz = -ls.nz; } // lajur lambat Jl. Merdeka Utara
         spots.push(ls);
       }
     });

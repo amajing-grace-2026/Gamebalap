@@ -91,6 +91,7 @@ const CarFactory = {
     const rimCol = st.rim && st.rim !== DATA.defaultStyle().rim ? new THREE.Color(st.rim) : null;
     const tint = st.tint == null ? 1 : st.tint;
     const glowCol = st.glow ? new THREE.Color(st.glow) : null;
+    let catBodi = null;
     model.traverse((o) => {
       if (o.isMesh) {
         o.userData.noDispose = true;
@@ -112,6 +113,8 @@ const CarFactory = {
           if (/paint|body|cat/i.test(n) || (single && /paint|body|cat/i.test(o.name))) {
             const c = m.clone(); c.color = paintCol.clone(); c.roughness = fin.rough; c.metalness = fin.metal;
             if (World.envMap) { c.envMap = World.envMap; c.envMapIntensity = 1; }
+            if (!opts.lite) Aksesori.strip(c, st, sh);
+            catBodi = c;
             return c;
           }
           if (/rim|velg/i.test(n) && rimCol) { const c = m.clone(); c.color = rimCol.clone(); c.metalness = 0.9; c.roughness = 0.25; return c; }
@@ -176,7 +179,8 @@ const CarFactory = {
       beam.rotation.x = -Math.PI / 2; beam.position.set(0, 0.045, sh.len / 2 + 11);
       root.add(beam);
     }
-    root.userData = { body, wheels: wl, tailMat, flames: [], glow, beam, len: sh.len, wid: sh.wid, wr: sh.wr, custom3d: true };
+    const sayapAktif = st.spoiler && catBodi ? Aksesori.sayapGlb(body, model, st.spoiler, sh, catBodi, entry.model) : null;
+    root.userData = { sayapAktif, body, wheels: wl, tailMat, flames: [], glow, beam, len: sh.len, wid: sh.wid, wr: sh.wr, custom3d: true };
     return root;
   },
 
@@ -987,7 +991,7 @@ class Vehicle {
       }
     }
     if (inp.brake > 0) {
-      if (vF > 0.5) a -= 15 * inp.brake;
+      if (vF > 0.5) a -= (15 + (s.aeroAktif ? 3 * Math.min(1, vF / 45) : 0)) * inp.brake; // sayap aktif tegak = rem udara
       else if (vF > -14) a -= 5 * inp.brake; // mundur
     }
     // hambatan
@@ -1014,7 +1018,7 @@ class Vehicle {
     // Sekarang kecepatan tetap di koordinat dunia; ban yang menariknya ke arah hidung mobil.
     const stAng = inp.steer * 0.62 / (1 + speed / 11);
     const wb = this.model.shape.len * 0.62;
-    const grip = s.grip * 9.81 * 1.6;
+    const grip = s.grip * 9.81 * 1.6 * (1 + (s.df || 0) * 0.018 * Math.min(1, speed * speed / 3600)); // daya tekan sayap terasa makin kuat saat makin cepat
     const velAng = speed > 0.5 ? Math.atan2(wx, wz) : this.h;
     const sa = speed > 2 && vF > 0 ? U.angDiff(this.h, velAng) : 0; // sudut slip bertanda
     const slipDeg = Math.abs(sa) * 57.3;
@@ -1103,7 +1107,7 @@ class Vehicle {
         const vy = g.grade * (this.vF || 0);
         this.gyV = U.lerp(this.gyV || 0, vy, Math.min(1, dt * 6));
         this.gy += this.gyV * dt;
-        this.gy += (g.y - this.gy) * Math.min(1, dt * 5);
+        this.gy += (g.y - this.gy) * Math.min(1, dt * (g.y > this.gy ? 16 : 5)); // naik cepat supaya tidak sempat terbenam, turun lembut
       }
       this.gPitch = U.lerp(this.gPitch || 0, g.pitch, Math.min(1, dt * 7 || 1));
       this.gRoll = U.lerp(this.gRoll || 0, g.roll, Math.min(1, dt * 5 || 1));
@@ -1132,6 +1136,7 @@ class Vehicle {
     if (this.inp.brake > 0 && this.vF > 0.5) ud.tailMat.color.setRGB(3.2, 0.1, 0.2);
     else if (this.gear === -1) ud.tailMat.color.setRGB(2, 2, 2);
     else ud.tailMat.color.setRGB(0.9, 0.02, 0.06);
+    if (ud.sayapAktif) Aksesori.gerak(ud.sayapAktif, this, dt);
     const nOn = this.nitroOn;
     ud.flames.forEach((f) => { f.visible = nOn; if (nOn) f.scale.set(1, 1, 0.7 + Math.random() * 0.6); });
   }
