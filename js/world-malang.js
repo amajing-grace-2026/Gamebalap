@@ -24,14 +24,14 @@ const MalangWorld = {
     Nyata.Langsep.prep(this); yield; // Jl. Raya Langsep
     Nyata.Ijen.prep(this); yield; // bulevar Jl. Besar Ijen
     Nyata.Balapan.prep(this); yield; // Simpang Balapan
-    Nyata.Kawi.prep(this); yield; Nyata.KawiT.prep(this); yield; // Jl. Kawi Atas & Jl. Kawi
+    Nyata.Kawi.prep(this); yield; Nyata.KawiT.prep(this); yield; Nyata.Hakim.prep(this); yield; // Jl. Kawi Atas & Jl. Kawi
     this._prepTerrain(); yield;
     this._prepRoads(); yield;
     this._customIjen(); yield;
     if (Nyata.Cyber.on) {
       this.clears = (this.clears || []).concat(Nyata.Cyber.clears);
       let B = this.extraBoxes || [];
-      for (const k of ['Cyber', 'Dieng', 'Langsep', 'Ijen', 'Balapan', 'Kawi', 'KawiT']) { B = B.concat(Nyata[k].boxes()); yield; }
+      for (const k of ['Cyber', 'Dieng', 'Langsep', 'Ijen', 'Balapan', 'Kawi', 'KawiT', 'Hakim']) { B = B.concat(Nyata[k].boxes()); yield; }
       this.extraBoxes = B;
     }
     this._prepAlun(); yield;
@@ -337,15 +337,16 @@ const MalangWorld = {
       if (Math.abs(l.x) <= A.hw + 4 && Math.abs(l.z) <= A.hd + 4) T.h[j * T.nx + i] = this.alunPlane(l.x, l.z);
     }
     // 2) rumah/pohon acak dari OSM dikosongkan di taman, masjid & gereja
+    const G = this.GEREJA || [-99, -55]; // letak gereja (digeser ke tepi Jl. Arif Rahman Hakim bila kawasan itu aktif)
     this.clearRects = [
       { x: 0, z: 0, hw: A.hw + 2, hd: A.hd + 2 },
       { x: -102.5, z: 5, hw: 22, hd: 19 },   // Masjid Agung Jami'
-      { x: -99, z: -55, hw: 19, hd: 10 },    // GPIB Immanuel
+      { x: G[0], z: G[1], hw: 19, hd: 10 },    // GPIB Immanuel
     ];
     // 3) tabrakan: masjid, gereja, kolam air mancur (oktagon dari dua kotak)
     const box = (lx, lz, hw, hd, extra = 0) => { const w = this._alunWorld(lx, lz), r = A.rot + extra; return { x: w.x, z: w.z, hw, hd, c: Math.cos(r), s: Math.sin(r) }; };
     this.extraBoxes = (this.extraBoxes || []).concat([
-      box(-102.5, 5, 20, 17), box(-99, -55, 17.2, 8),
+      box(-102.5, 5, 20, 17), box(G[0] + 1.5, G[1], 17.2, 8),
       Object.assign(box(0, 0, 10.4, 10.4), { r: 10.4 }),
     ]);
   },
@@ -356,6 +357,7 @@ const MalangWorld = {
     const place = (src) => {
       const g = src.clone(true);
       g.position.set(A.x, 0, A.z); g.rotation.y = A.rot; g.updateMatrixWorld(true);
+      const gj = this.GEREJA && g.getObjectByName('Gereja_Immanuel'); if (gj) gj.position.set(this.GEREJA[0], gj.position.y, this.GEREJA[1]);
       const mats = new Map(), v = new THREE.Vector3(), inv = new THREE.Matrix4();
       const tint = (m) => {
         if (!mats.has(m)) {
@@ -842,7 +844,7 @@ const MalangWorld = {
     Nyata.Cyber.build(this, scene, dark, shadows, night); yield;
     Nyata.Dieng.build(this, scene, dark, shadows, night, tint); yield;
     Nyata.Langsep.build(this, scene, dark, shadows, night, tint); yield;
-    Nyata.Ijen.build(this, scene, dark, shadows, night, tint); yield; Nyata.Balapan.build(this, scene, dark, shadows, night, tint); yield; Nyata.Kawi.build(this, scene, dark, shadows, night, tint); yield; Nyata.KawiT.build(this, scene, dark, shadows, night, tint); yield;
+    Nyata.Ijen.build(this, scene, dark, shadows, night, tint); yield; Nyata.Balapan.build(this, scene, dark, shadows, night, tint); yield; Nyata.Kawi.build(this, scene, dark, shadows, night, tint); yield; Nyata.KawiT.build(this, scene, dark, shadows, night, tint); yield; Nyata.Hakim.build(this, scene, dark, shadows, night, tint); yield;
 
     yield;
     // ---- landmark (sementara kotak + papan nama; detail menyusul dari foto)
