@@ -238,16 +238,20 @@ const MalangWorld = {
     } };
     tiap((k) => { st[k + 1]++; }); for (let k = 0; k < nx * nz; k++) st[k + 1] += st[k];
     const isi = new Uint32Array(st[nx * nz]), at = st.slice(); tiap((k, i) => { isi[at[k]++] = i; });
-    const cache = new Map();
-    this.sel = (i, j) => {
+    const cache = new Map(), luar = new Map(), kosong = [];
+    // bangunan yang dipakai di sel (i, j): nomornya saja
+    this.idB = (i, j) => { const a = i - x0, b = j - z0, L = []; if (a < 0 || b < 0 || a >= nx || b >= nz) return kosong; const k = a * nz + b; for (let e = st[k]; e < st[k + 1]; e++) if (isi[e] < n && this.keepB(isi[e])) L.push(isi[e]); const J = this._jauh && this._jauh.get(i * 100003 + j); if (J) for (const q of J) if (this.keepB(q)) L.push(q); return L; };
+    // semua penghalang di sel = bangunan (selB) + pagar & gerobak dari js/malang-kota.js
+    this.sel = (i, j) => { const k = i * 100003 + j; let L = luar.get(k); if (L) return L; if (luar.size > 500) luar.clear(); const b = this.selB(i, j); if (!b) return null; const p = Nyata.Kota.penghalang(i, j); L = p.length ? b.concat(p) : b; luar.set(k, L); return L; };
+    this.selB = (i, j) => {
       const a = i - x0, b = j - z0; if (a < 0 || b < 0 || a >= nx || b >= nz) return null;
       const k = a * nz + b; let L = cache.get(k); if (L) return L;
-      if (cache.size > 500) cache.clear();
+      if (cache.size > 900) cache.clear();
       L = []; for (let e = st[k]; e < st[k + 1]; e++) { const q = isi[e]; if (q < n) { if (this.keepB(q)) L.push(this._kotak(q)); } else L.push(q < n + nE ? sisi(q - n) : lain[q - n - nE]); }
       const J = this._jauh && this._jauh.get(i * 100003 + j); if (J) for (const q of J) if (this.keepB(q)) L.push(this._kotak(q)); // bangunan yang datang belakangan
       cache.set(k, L); return L;
     };
-    this._lupaSel = () => cache.clear();
+    this._lupaSel = () => { cache.clear(); luar.clear(); };
     // bangunan per petak TILE m, dipakai pembuat bentuk 3D
     const S = this.TILE, P = this.bldTile = new Map(); for (let i = 0; i < n; i++) { const k = Math.floor(F[i * 9] / S) + ',' + Math.floor(F[i * 9 + 2] / S); let L = P.get(k); if (!L) P.set(k, (L = [])); L.push(i); }
     P.forEach((L, k) => P.set(k, Uint32Array.from(L)));
@@ -266,7 +270,7 @@ const MalangWorld = {
     this._jauh = J; this._lupaSel();
     for (const [k, L] of P) { this._isiPetak.forEach((f) => f(L, k)); yield; }
   },
-  _kotak(i) { const F = this.bld, o = i * 9; return { x: F[o], z: F[o + 2], hw: F[o + 3] / 2, hd: F[o + 4] / 2, c: Math.cos(F[o + 6]), s: Math.sin(F[o + 6]) }; },
+  _kotak(i) { const F = this.bld, o = i * 9; return { id: i, x: F[o], z: F[o + 2], hw: F[o + 3] / 2, hd: F[o + 4] / 2, c: Math.cos(F[o + 6]), s: Math.sin(F[o + 6]) }; },
   // bangunan yang menutupi jalan / area rinci tidak dipakai; diperiksa saat pertama kali dibutuhkan
   keepB(i) {
     const K = this._keep; if (K[i]) return K[i] === 1;
@@ -586,6 +590,14 @@ const MalangWorld = {
     const pts = (r) => {
       let p = r.path.map((q) => [q[0], q[2]]);
       if (r.loop && Math.hypot(p[0][0] - p[p.length - 1][0], p[0][1] - p[p.length - 1][1]) < 3) p = p.slice(0, -1);
+      // sirkuit yang titik awalnya di ujung jalan bolak-balik (Kampus: 370 m): buang bagian yang dilewati dua kali,
+      // lalu geser garis start ke ruas lurus. Tanpa ini garis finis jatuh tepat di putar balik 180 derajat.
+      if (r.loop) {
+        const n = p.length;
+        let k = 0;
+        while (k + 1 < n / 2 - 2 && Math.hypot(p[k + 1][0] - p[n - k - 1][0], p[k + 1][1] - p[n - k - 1][1]) < 2) k++;
+        if (k) { p = p.slice(k, n - k); p = p.slice(5).concat(p.slice(0, 5)); }
+      }
       return p;
     };
     const mk = (id, type, re, tier, req, extra) => {
@@ -629,7 +641,7 @@ const MalangWorld = {
       const TT = this.T, S = this.TILE;
       const c1 = lin(0x3f6a2c), c2 = lin(0x5d7a36), c3 = lin(0x7d6d4c), c = new THREE.Color();
       // permukiman (tanah/semen), taman, sawah, hutan, air — dari tata guna lahan OSM
-      const GROUND = [[0x9a8f7e, 0x857b6c], [0x5c6b42, 0x6a774c], [0x7f9446, 0x909c50], [0x3f5c30, 0x4a6634], [0x4a665c, 0x54706a]].map((q) => q.map(lin)), gm = Nyata.ground();
+      const GROUND = [[0x8d8a72, 0x76785f], [0x5c6b42, 0x6a774c], [0x7f9446, 0x909c50], [0x3f5c30, 0x4a6634], [0x4a665c, 0x54706a]].map((q) => q.map(lin)), gm = Nyata.ground();
       const warna = (i, j, k, h) => {
         const n = (Math.sin(i * 1.7 + j * 0.9) + Math.sin(i * 0.31 - j * 0.53) * 1.4) * 0.25 + 0.5;
         c.copy(c1).lerp(c2, n).lerp(c3, U.clamp((h - 70) / 60, 0, 1) * 0.5);
@@ -775,7 +787,7 @@ const MalangWorld = {
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
         const m = new THREE.Mesh(g, km); m.receiveShadow = shadows; this._addTile(m, { ground: true });
       };
-      cells.forEach((L) => { const A = Int32Array.from(L.a); this._petak(L.x, L.z).jobs.push(() => buat(A)); });
+      cells.forEach((L) => { const A = Int32Array.from(L.a); const s = this._petak(L.x, L.z); s.jobs.push(() => buat(A)); if (D.real) s.jobs.push(() => Nyata.Kota.jalan(A, Math.floor(L.x / S), Math.floor(L.z / S))); });
     }
 
     yield;
@@ -815,7 +827,7 @@ const MalangWorld = {
       const sk = D.real ? 3 : 1; // pondasi masuk ke tanah miring
       const dinding = (k, m, c) => {
         const b = k * 9; q.setFromAxisAngle(Y, F[b + 6]); s.set(F[b + 3], F[b + 5] + sk, F[b + 4]); p.set(F[b], F[b + 1] - sk, F[b + 2]);
-        m.compose(p, q, s); c.copy(HOUSE[F[b + 7]] || HOUSE[0]);
+        m.compose(p, q, s); c.copy(Nyata.Kota.on ? Nyata.Kota.warna(k) : HOUSE[F[b + 7]] || HOUSE[0]);
       };
       // atap genteng limasan untuk rumah (≤ 10 m); gedung tinggi tetap beratap datar
       const rumah = (k) => { const b = k * 9, h = F[b + 5]; return D.real ? h <= 8 && F[b + 3] * F[b + 4] < 420 && (!F[b + 8] || h < 5) : h <= 10; };
@@ -835,6 +847,7 @@ const MalangWorld = {
         (sec) => this._inst(geo, D.real ? side : [side, roof], sec.data.K, dinding, { color: true, cast: shadows, receive: shadows }),
         (sec) => this._inst(rg, rm, sec.data.K.filter(rumah), atap, { color: true, cast: shadows })); }];
       World.buildingMats = [side];
+      if (D.real) Nyata.Kota.mulai(this, scene, dark, shadows, night); // muka bangunan, pagar, halaman, tanaman
       if (D.real) this._realCity(scene, { F, geo, side, roof, dark, night, dusk, shadows, quality, lin, HOUSE });
       this.bldTile.forEach((L, key) => this._isiPetak.forEach((f) => f(L, key)));
     }
@@ -850,7 +863,7 @@ const MalangWorld = {
     yield;
     // ---- lampu jalan di jalan utama (+ genangan cahaya saat senja/malam)
     this._streetLights(scene, T, night, dusk);
-    Nyata.wires(this, scene, dark, shadows); yield;
+    Nyata.wires(this, scene, dark, shadows); if (Nyata.Kota.on) Nyata.Kota.peneduh(); yield;
     Nyata.Cyber.build(this, scene, dark, shadows, night); yield;
     Nyata.Dieng.build(this, scene, dark, shadows, night, tint); yield;
     Nyata.Langsep.build(this, scene, dark, shadows, night, tint); yield;
@@ -921,16 +934,6 @@ const MalangWorld = {
   },
   _realCity(scene, o) {
     const { F, geo, side, roof, dark, night, dusk, shadows, quality, lin, HOUSE } = o, Q = this.D.real;
-    // ---- lantai dasar ruko di jalan utama: rolling door, etalase kaca, kanopi
-    {
-      const { map, emi } = Nyata.shopfront(), toko = (k) => { const b = k * 9; return F[b + 8] && F[b + 5] >= 4 && F[b + 3] * F[b + 4] < 900; };
-      const sm = new THREE.MeshStandardMaterial({ map, emissiveMap: emi, emissive: 0xffffff, emissiveIntensity: night ? 0.8 : dusk ? 0.5 : 0.05, roughness: 0.7, color: new THREE.Color(dark, dark, dark) });
-      this._bays(sm, 14, 99);
-      const q = new THREE.Quaternion(), s = new THREE.Vector3(), p = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
-      const wg = geo.clone(); wg.setIndex(geo.userData.walls); // tanpa atap: tersembunyi di dalam gedung
-      const muka = (k, m) => { const b = k * 9; q.setFromAxisAngle(Y, F[b + 6]); s.set(F[b + 3] + 0.24, 3.5, F[b + 4] + 0.24); p.set(F[b], F[b + 1] - 0.2, F[b + 2]); m.compose(p, q, s); };
-      this._isiPetak.push((L, key) => { if (L.some(toko)) this._petakDi(key).push((sec) => this._inst(wg, sm, sec.data.K.filter(toko), muka, { receive: shadows, max: 600 })); });
-    }
     const pm = new THREE.MeshStandardMaterial({ map: side.map, emissiveMap: side.emissiveMap, emissive: 0xffffff, emissiveIntensity: side.emissiveIntensity, roughness: 0.85, color: side.color, vertexColors: true, side: THREE.DoubleSide });
     const rm = roof.clone(); rm.side = THREE.DoubleSide;
     // ---- bangunan berdenah tak beraturan (kampus, mal, masjid, sekolah): dinding mengikuti denah asli

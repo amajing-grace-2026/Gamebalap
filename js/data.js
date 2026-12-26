@@ -6,8 +6,28 @@ const DATA = {};
 // shape: len=panjang, wid=lebar, hgt=tinggi bodi, clear=ground clearance, nose=kemiringan kap,
 // tail=kemiringan buntut, cabLen/cabOff/cabH=kabin, ws/rs=kemiringan kaca depan/belakang, wr=radius roda
 DATA.CARS = [
+  // ---- kelas E: mobil rakyat, murah & biasa saja. Titik awal karier setelah mobil pinjaman dikembalikan
+  { id: 'semut', name: 'Semut 800', maker: 'Semut', cls: 'E', price: 3000, desc: 'City car mungil paling murah. Pelan, tapi lincah di gang.',
+    accel: 4.9, top: 138, grip: 0.92, handling: 1.1,
+    shape: { len: 3.45, wid: 1.6, hgt: 0.6, clear: 0.18, nose: 0.75, tail: 0.15, cabLen: 2.3, cabOff: -0.27, cabH: 0.64, ws: 0.8, rs: 0.32, wr: 0.29 } },
+  { id: 'lawas', name: 'Rondo Lawas', maker: 'Rondo', cls: 'E', price: 3800, desc: 'Sedan tua kotak warisan bapak. Jujur dan awet.',
+    accel: 5.1, top: 148, grip: 0.9, handling: 0.96,
+    shape: { len: 4.2, wid: 1.66, hgt: 0.58, clear: 0.2, nose: 0.7, tail: 0.2, cabLen: 2.2, cabOff: -0.22, cabH: 0.54, ws: 0.6, rs: 0.55, wr: 0.31 } },
+  { id: 'kubus', name: 'Kogane Kubus', maker: 'Kogane', cls: 'E', price: 4500, desc: 'Mobil kotak kecil, kabin lega, parkir gampang.',
+    accel: 5.0, top: 142, grip: 0.92, handling: 1.05,
+    shape: { len: 3.5, wid: 1.6, hgt: 0.66, clear: 0.19, nose: 0.6, tail: 0.1, cabLen: 2.75, cabOff: -0.3, cabH: 0.82, ws: 0.5, rs: 0.3, wr: 0.29 } },
+  { id: 'griya', name: 'Griya Tujuh', maker: 'Griya', cls: 'E', price: 5200, desc: 'MPV tujuh kursi sejuta umat. Berat, tapi stabil.',
+    accel: 5.3, top: 155, grip: 0.94, handling: 0.94,
+    shape: { len: 4.25, wid: 1.72, hgt: 0.62, clear: 0.22, nose: 0.8, tail: 0.15, cabLen: 3.0, cabOff: -0.42, cabH: 0.74, ws: 0.85, rs: 0.3, wr: 0.32 } },
+  { id: 'rimba', name: 'Rimba Mini', maker: 'Rimba', cls: 'E', price: 5800, desc: 'SUV kecil tinggi, tenang di jalan berlubang.',
+    accel: 5.4, top: 150, grip: 0.98, handling: 0.95,
+    shape: { len: 3.95, wid: 1.76, hgt: 0.66, clear: 0.27, nose: 0.7, tail: 0.15, cabLen: 2.5, cabOff: -0.35, cabH: 0.66, ws: 0.65, rs: 0.32, wr: 0.36 } },
+  { id: 'klasik', name: 'Vespera Klasik', maker: 'Vespera', cls: 'E', price: 6500, desc: 'Coupe tua ringan, paling kencang di kelasnya.',
+    accel: 5.7, top: 163, grip: 0.94, handling: 1.04,
+    shape: { len: 4.0, wid: 1.66, hgt: 0.52, clear: 0.18, nose: 0.9, tail: 0.3, cabLen: 1.9, cabOff: -0.35, cabH: 0.5, ws: 0.7, rs: 0.85, wr: 0.31 } },
+  // ---- kelas D ke atas
   // Mobil dari foto mainan pemain: supercar mesin tengah hijau mint, kanopi kaca biru, atap belakang hitam
-  { id: 'jade', name: 'Jade Blade RS', maker: 'Jade', cls: 'D', price: 18000, desc: 'Supercar mungil hijau mint — mobil pertamamu.',
+  { id: 'jade', name: 'Jade Blade RS', maker: 'Jade', cls: 'D', price: 18000, desc: 'Supercar mungil hijau mint, paling kencang di kelas D.',
     accel: 6.5, top: 192, grip: 1.0, handling: 1.08, special: 'jade',
     shape: { len: 4.45, wid: 1.92, hgt: 0.5, clear: 0.16, nose: 1.35, tail: 0.3, cabLen: 1.75, cabOff: 0.0, cabH: 0.5, ws: 1.0, rs: 0.05, wr: 0.36 } },
   { id: 'pixel', name: 'Kogane Pixel', maker: 'Kogane', cls: 'D', price: 9000, desc: 'Hatchback lincah, gampang dikendalikan.',
@@ -52,8 +72,7 @@ DATA.CARS = [
     shape: { len: 8, wid: 2.4, hgt: 1.1, clear: 0.4, nose: 0.2, tail: 0.05, cabLen: 7.4, cabOff: -0.2, cabH: 1.4, ws: 0.3, rs: 0.05, wr: 0.48 } },
 ];
 DATA.carById = (id) => DATA.CARS.find((c) => c.id === id);
-DATA.STARTERS = ['pixel', 'vespera', 'rondo'];
-DATA.CLASS_FACTOR = { D: 1.3, C: 1.3, B: 1.7, A: 2.2, S: 3, T: 1 };
+DATA.CLASS_FACTOR = { E: 1, D: 1.3, C: 1.3, B: 1.7, A: 2.2, S: 3, T: 1 };
 
 DATA.PARTS = {
   engine:     { name: 'Mesin',            desc: 'Akselerasi & top speed naik',        prices: [1500, 4500, 11000] },
@@ -133,8 +152,8 @@ DATA.computeStats = (entry) => {
   st.df = ae.df; st.drag = ae.drag; st.aeroAktif = ae.aktif;
   st.top *= 1 - st.drag * 0.005;
   st.rating = {
-    accel: U.clamp(((st.accel - 4.5) / 9.5) * 10, 0.5, 10),
-    top: U.clamp(((st.top * 3.6 - 150) / 190) * 10, 0.5, 10),
+    accel: U.clamp(((st.accel - 4) / 10) * 10, 0.5, 10),
+    top: U.clamp(((st.top * 3.6 - 120) / 220) * 10, 0.5, 10),
     handling: U.clamp(((st.grip * (1 + st.df * 0.006) * st.steer - 0.75) / 0.9) * 10, 0.5, 10),
     aero: U.clamp(st.df / 1.2, 0, 10),
     nitro: U.clamp((st.nitroCap * st.nitroPow) / 6, 0.5, 10),
@@ -159,10 +178,10 @@ DATA.eventById = (id) => DATA.EVENTS.find((e) => e.id === id);
 // titik awal & titik kedua event (koordinat dunia)
 DATA.evPoints = (ev) => [ev.path[0], ev.path[3] || ev.path[1]].map((p) => ({ x: p[0], z: p[1] }));
 DATA.TIER = {
-  1: { money: [2500, 1200, 600], rep: [120, 60, 30], skill: 0.84, cars: ['pixel', 'vespera', 'rondo'], up: [0, 0] },
-  2: { money: [5000, 2500, 1200], rep: [220, 110, 50], skill: 0.9, cars: ['kitsune', 'bravado', 'vespera', 'rondo'], up: [0, 1] },
-  3: { money: [9000, 4500, 2200], rep: [360, 180, 80], skill: 0.96, cars: ['hayate', 'orion', 'orion26', 'bravado', 'kitsune'], up: [1, 2] },
-  4: { money: [22000, 10000, 4500], rep: [900, 400, 200], skill: 0.97, cars: ['spectre', 'arus', 'orion26', 'hayate'], up: [1, 2] },
+  1: { money: [2500, 1200, 600], rep: [120, 60, 30], skill: 0.84, kelas: 'E - D', cars: ['pixel', 'vespera', 'rondo'], rakyat: ['semut', 'lawas', 'kubus', 'griya', 'rimba', 'klasik'], up: [0, 0] }, // rakyat = lawan bila pemain memakai kelas E
+  2: { money: [5000, 2500, 1200], rep: [220, 110, 50], skill: 0.9, kelas: 'D - C', cars: ['kitsune', 'bravado', 'vespera', 'rondo'], up: [0, 1] },
+  3: { money: [9000, 4500, 2200], rep: [360, 180, 80], skill: 0.96, kelas: 'B', cars: ['hayate', 'orion', 'orion26', 'bravado', 'kitsune'], up: [1, 2] },
+  4: { money: [22000, 10000, 4500], rep: [900, 400, 200], skill: 0.97, kelas: 'A - S', cars: ['spectre', 'arus', 'orion26', 'hayate'], up: [1, 2] },
 };
 DATA.TYPE_INFO = {
   circuit: { name: 'Sirkuit', color: '#ffb000', icon: '⟳' },
@@ -173,12 +192,14 @@ DATA.TYPE_INFO = {
 DATA.RIVALS = ['Raka "Kilat"', 'Sinta Neon', 'Bayu Turbo', 'Dewi Drift', 'Joko Nitro', 'Maya Vortex', 'Rio Blaze',
   'Nadia Ghost', 'Tono Malam', 'Laras Kobra', 'Dimas Shift', 'Kirana Voltase'];
 
-// Mobil awal untuk pemain baru & akun tamu: Jade Blade RS (hijau mint metalik)
-DATA.DEFAULT_CAR = 'jade';
+// Mobil di layar awal = mobil pinjaman pemain baru: dipakai untuk 1 balapan, lalu kembali ke showroom.
+// Hadiah balapan pertama ditambah bonus kontrak supaya di posisi berapa pun cukup untuk membeli mobil kelas E.
+DATA.BONUS_KONTRAK = 6000;
 DATA.defaultCarEntry = () => {
-  const e = DATA.newCarEntry(DATA.DEFAULT_CAR, '#4fcf92');
-  e.style.finish = 'gloss';
-  e.style.rim = '#c9ced6';
-  e.style.tint = 0;
+  const e = DATA.newCarEntry('hayate', '#ff2bd6');
+  Object.assign(e.style, { glow: '#00e5ff', spoiler: 3, kit: 1, vinyl: 2, finish: 'pearl' });
+  e.pinjam = true; // e.habis = true setelah balapan pertama selesai
   return e;
 };
+DATA.pinjaman = (d) => (d && d.cars.find((c) => c.pinjam)) || null;
+DATA.wajibBeli = (d) => !!(DATA.pinjaman(d) || {}).habis;

@@ -117,7 +117,7 @@ class AIDriver {
       const dd = path.dirAt(s + d);
       const turn = Math.abs(U.angDiff(a0, Math.atan2(dd.x, dd.z)));
       if (turn > 0.5) {
-        const corner = Math.sqrt(v.stats.grip * 9.81 * 1.55 * 21) * (turn > 1.2 ? 1 : 1.25) * (0.92 + this.skill * 0.1);
+        const corner = Math.sqrt(v.stats.grip * 9.81 * 1.55 * 21) * (turn > 2.2 ? 0.72 : turn > 1.2 ? 1 : 1.25) * (0.92 + this.skill * 0.1);
         const lim = Math.sqrt(corner * corner + 2 * 11 * Math.max(0, d - 12));
         maxSafe = Math.min(maxSafe, lim);
       }
@@ -131,7 +131,9 @@ class AIDriver {
     }
     // macet → reset ke lintasan
     if (r.state === 'racing' && sp < 1.5) this.stuck += dt; else this.stuck = 0;
-    if (this.stuck > 2.5) { r.resetToTrack(v); this.stuck = 0; }
+    // tidak maju walau mesin menderu (tersangkut di luar tikungan tajam) juga dikembalikan
+    if (r.state !== 'countdown' && !(Math.abs(t.total - (this.maju || 0)) < 5)) { this.maju = t.total; this.diam = 0; } else if (r.state !== 'countdown') this.diam = (this.diam || 0) + dt;
+    if (this.stuck > 2.5 || this.diam > 5) { r.resetToTrack(v); this.stuck = this.diam = 0; }
   }
 }
 
@@ -175,7 +177,7 @@ const Race = {
     const nOpp = ev.type === 'drift' ? 0 : ev.opp || 3;
     const rivals = DATA.RIVALS.slice().sort(() => Math.random() - 0.5);
     // daftar mobil tier diacak (Fisher-Yates) agar semua mobil bisa muncul, tanpa duplikat bila cukup
-    const pool = tier.cars.slice();
+    const pool = (tier.rakyat && player.model.cls === 'E' ? tier.rakyat : tier.cars).slice(); // mobil rakyat melawan mobil rakyat
     for (let i = pool.length - 1; i > 0; i--) { const j = U.randi(0, i); const tmp = pool[i]; pool[i] = pool[j]; pool[j] = tmp; }
     for (let k = 0; k < nOpp; k++) {
       const model = pool[k % pool.length];
@@ -285,6 +287,7 @@ const Race = {
     const t = v.track;
     const L = this.path.length;
     const pr = this.path.project(v.x, v.z, t.seg);
+    if (this.ev.loop && pr.s >= L) pr.s -= L; // tepat di sambungan sirkuit: ujung = awal, supaya putaran tidak bertambah tiap frame
     const prevS = t.s;
     t.seg = pr.seg;
     t.lat = pr.lat;
@@ -463,14 +466,16 @@ const Race = {
     let money = place <= 3 ? tier.money[place - 1] : 200;
     let rep = place <= 3 ? tier.rep[place - 1] : 10;
     if (wonBefore) { rep = Math.round(rep * 0.5); money = Math.round(money * 0.7); }
-    d.money += money; d.rep += rep; d.races++;
+    const pj = DATA.pinjaman(d), kontrak = pj && !pj.habis ? DATA.BONUS_KONTRAK : 0;
+    if (kontrak) pj.habis = true; // mobil pinjaman hanya untuk 1 balapan
+    d.money += money + kontrak; d.rep += rep; d.races++;
     if (place === 1) { d.wins++; d.done[ev.id] = 1; } else if (d.done[ev.id] == null) d.done[ev.id] = 0;
     const bestKey = ev.id;
     let newBest = false;
     if (ev.type === 'drift') { if (!d.best[bestKey] || this.drift.score > d.best[bestKey]) { d.best[bestKey] = this.drift.score; newBest = true; } } else if (!d.best[bestKey] || player.track.time < d.best[bestKey]) { d.best[bestKey] = Math.round(player.track.time * 100) / 100; newBest = true; }
     DB.save(true);
-    this.results = { place, rows, money, rep, newBest, bestLap: this.bestLap };
-    if (silent) { UI.toast('Hadiah balapan: +' + U.fmtMoney(money) + ' · +' + rep + ' REP', 'good'); return; }
+    this.results = { place, rows, money, kontrak, rep, newBest, bestLap: this.bestLap };
+    if (silent) { UI.toast('Hadiah balapan: +' + U.fmtMoney(money + kontrak) + ' · +' + rep + ' REP', 'good'); return; }
     UI.showResults(ev, this.results);
     if (place === 1) AudioSys.cash();
   },

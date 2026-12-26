@@ -100,7 +100,7 @@ const Game = {
     Showroom.init(r);
     this.resize(); // PMREM mengubah viewport renderer → setel ulang
     Input.init(this);
-    Showroom.setCar(Object.assign(DATA.newCarEntry('hayate', '#ff2bd6'), { style: Object.assign(DATA.defaultStyle('#ff2bd6'), { glow: '#00e5ff', spoiler: 3, kit: 1, vinyl: 2, finish: 'pearl' }) }));
+    Showroom.setCar(DATA.defaultCarEntry());
     this.kota = { siap: false, p: 0 };
     this.state = 'auth';
     UI.init(this);
@@ -216,27 +216,24 @@ const Game = {
     AudioSys.setVolumes(this.settings.music, this.settings.sfx);
     if (!AudioSys.playing) AudioSys.randomTrack();
     UI.hide('auth');
-    if (!DB.data.cars.length) {
-      this.state = 'starter';
-      Showroom.setShift(0.1);
-      UI.showStarter();
-    } else {
-      UI.toast('Selamat datang, ' + DB.user + '!', 'good');
-      this.masukKota();
-    }
+    if (DATA.wajibBeli(DB.data)) { this.enterGarage(); return; } // balapan pertama sudah lewat: langsung ke dealer
+    const p = DATA.pinjaman(DB.data);
+    UI.toast(p ? DATA.carById(p.model).name + ' ini dipinjamkan untuk 1 balapan. Ikuti panah GPS ke event pertamamu!' : 'Selamat datang, ' + DB.user + '!', 'good');
+    this.masukKota();
   },
   // masuk ke jalan; bila kota belum selesai disiapkan, mobil tetap tampil sambil menunggu
   masukKota() {
     if (!this.kota.siap) {
       this.state = 'tunggu';
       Showroom.setShift(0);
-      UI.hide('starter');
       UI.kotaTunggu(true);
       this.kota.lanjut = () => this.masukKota();
       return;
     }
     UI.kotaTunggu(false);
     this.enterRoam(true);
+    const pj = DATA.pinjaman(DB.data);
+    if (pj && !this.gps) { const P = this.player, ev = DATA.EVENTS.filter((e) => !e.req && e.type !== 'drag').map((e) => { const q = DATA.evPoints(e)[0]; return [Math.hypot(q.x - P.x, q.z - P.z), e.id]; }).sort((a, b) => a[0] - b[0])[0]; if (ev) this.gps = ev[1]; } // pemain baru: GPS langsung ke event terdekat (drag dilewati: giginya manual)
     this.tahan = 1.6; // mobil & kota sudah terlihat, tapi mobil ditahan sebentar sebelum boleh jalan
     this.player.frozen = true;
     UI.countdown('SIAP');
@@ -292,7 +289,6 @@ const Game = {
     this.paused = false;
     Showroom.active = false;
     UI.closeGarage();
-    UI.hide('starter');
     this.buildPlayer();
     if (spawnAtGarage) {
       const g = World.garage();
@@ -320,6 +316,8 @@ const Game = {
     UI.openGarage();
   },
   leaveGarage() {
+    if (DATA.wajibBeli(DB.data)) { UI.toast('Mobil pinjaman sudah dikembalikan. Pilih & beli mobil pertamamu dulu.', 'warn'); UI.bukaTab('dealer'); return; }
+    if (!this.player) { UI.closeGarage(); this.masukKota(); return; } // baru masuk game dan belum pernah ke jalan
     const g = World.garage();
     this.state = 'roam';
     this.enterRoam(false);
@@ -388,6 +386,7 @@ const Game = {
   restartRace() {
     const ev = Race.ev;
     Race.end();
+    if (DATA.wajibBeli(DB.data)) { this.endRace(); return; } // mobil pinjaman sudah habis masa pakainya
     this.startRace(ev);
   },
   endRace(quit) {
@@ -406,6 +405,7 @@ const Game = {
     UI.hudMode('roam');
     this.eventCooldown = 3;
     if (quit) UI.toast('Keluar dari balapan');
+    if (DATA.wajibBeli(DB.data)) this.enterGarage();
   },
 
   togglePause() {

@@ -7,11 +7,11 @@
 const MenuNav = {
   el: null, ciri: null, akar: null, sejak: 0, tekan: {}, pad: {}, padT: 0,
   PILIH: 'button, a[href], input, select, textarea, .sw, .item, .ev-item',
-  UTAMA: ['au-guest', 'au-user', 'st-pick', 'ev-start', 'rs-ok', 'quit-again'],
+  UTAMA: ['au-guest', 'au-user', 'ev-start', 'rs-ok', 'quit-again'],
 
   layar() {
     const t = document.getElementById('tester'); if (t && !t.classList.contains('hidden') && t.getClientRects().length) return t;
-    for (const id of ['quit', ...OVERLAYS, 'designer', 'garage', 'starter', 'auth']) { const e = document.getElementById(id); if (e && e.classList.contains('show')) return e; }
+    for (const id of ['quit', ...OVERLAYS, 'designer', 'garage', 'auth']) { const e = document.getElementById(id); if (e && e.classList.contains('show')) return e; }
     return null;
   },
   aktif() { return !!this.layar(); },
@@ -45,7 +45,6 @@ const MenuNav = {
     const s = this.segar(); if (!s || !s.L.length) return;
     if (!this.el) { this.set(this.awal(s.r, s.L)); return; }
     const e = this.el, mendatar = k === 'kiri' || k === 'kanan', arah = k === 'kanan' || k === 'bawah' ? 1 : -1;
-    if (s.r.id === 'starter' && mendatar) { document.getElementById(arah > 0 ? 'st-next' : 'st-prev').click(); return; }
     if (mendatar && this.ubah(e, arah)) return;
     const a = e.getBoundingClientRect(); let best = null, bs = 1e9;
     for (const x of s.L) {

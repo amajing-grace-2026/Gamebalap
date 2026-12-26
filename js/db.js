@@ -20,7 +20,7 @@ const DB = {
 
   newData() {
     return {
-      v: 1, money: (GAME_CONFIG.START_MONEY || 5000), rep: 0, wins: 0, races: 0,
+      v: 1, money: GAME_CONFIG.START_MONEY || 0, rep: 0, wins: 0, races: 0,
       cars: [DATA.defaultCarEntry()], current: 0, done: {}, best: {}, created: Date.now(),
     };
   },
@@ -115,6 +115,7 @@ const DB = {
     if (!d || typeof d !== 'object') return base;
     const out = Object.assign(base, d);
     out.cars = (out.cars || []).filter((c) => c && DATA.carById(c.model));
+    if (!out.cars.length) out.cars = base.cars.length ? base.cars : [DATA.defaultCarEntry()];
     out.cars.forEach((c) => {
       c.up = Object.assign({ engine: 0, turbo: 0, nitro: 0, tires: 0, suspension: 0, weight: 0, gearbox: 0 }, c.up || {});
       c.style = Object.assign(DATA.defaultStyle(), c.style || {});

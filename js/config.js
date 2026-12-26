@@ -31,8 +31,8 @@ window.GAME_CONFIG = {
   //    ⚠ Ganti ENABLED ke false SEBELUM game dijual / dibagikan, agar pemain tidak bisa curang.
   TESTER: { ENABLED: true, CODE: "nrtest" },
 
-  // 3) Uang awal pemain baru
-  START_MONEY: 5000,
+  // 3) Uang awal pemain baru (0 = mobil pertama dibeli dari hadiah balapan pertama)
+  START_MONEY: 0,
 
   // 5) (Opsional, lanjutan) Model mobil 3D buatan sendiri (.glb).
   //    Taruh file di folder "models/" lalu daftarkan di sini, kunci = id mobil di game:

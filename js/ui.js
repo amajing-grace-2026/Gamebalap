@@ -1,7 +1,7 @@
 /* =========================================================================
    ANTARMUKA: login, garasi, dealer, tuning, HUD, peta, hasil, menu
    ========================================================================= */
-const CLASS_REP = { D: 0, C: 300, B: 1000, A: 2000, S: 3500 };
+const CLASS_REP = { E: 0, D: 0, C: 300, B: 1000, A: 2000, S: 3500 };
 const OVERLAYS = ['pause', 'eventinfo', 'map', 'results', 'leader', 'settings', 'help'];
 
 const UI = {
@@ -40,11 +40,6 @@ const UI = {
     this.$('au-daftar').addEventListener('click', () => buka('register'));
     this.$('au-kembali').addEventListener('click', () => { this.$('auth-panel').classList.remove('buka'); Showroom.setLayarAwal(); this.authMsg(''); });
 
-    // ---- starter
-    this.stIdx = 0;
-    this.$('st-prev').addEventListener('click', () => { this.stIdx = U.mod(this.stIdx - 1, 3); this.renderStarter(); AudioSys.click(); });
-    this.$('st-next').addEventListener('click', () => { this.stIdx = U.mod(this.stIdx + 1, 3); this.renderStarter(); AudioSys.click(); });
-    this.$('st-pick').addEventListener('click', () => this.pickStarter());
 
     // ---- tombol tutup overlay
     document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => this.closeOverlay(b.dataset.close)));
@@ -212,34 +207,6 @@ const UI = {
       this.authMsg(e.message || String(e), 'err');
     }
     this.$('au-go').disabled = false;
-  },
-
-  // ------------------------------------------------------------ starter
-  showStarter() {
-    this.show('starter');
-    this.stColors = ['#ffd400', '#e8173c', '#00c8ff'];
-    this.renderStarter();
-  },
-  renderStarter() {
-    const id = DATA.STARTERS[this.stIdx];
-    const car = DATA.carById(id);
-    const entry = DATA.newCarEntry(id, this.stColors[this.stIdx]);
-    this.stEntry = entry;
-    Showroom.setCar(entry);
-    const st = DATA.computeStats(entry);
-    this.$('st-card').innerHTML = `
-      <div class="car-name">${car.name}<span class="car-cls cls-${car.cls}">${car.cls}</span></div>
-      <div class="desc">${car.desc}</div>${this.statBars(st)}
-      <div class="kv"><span>Top speed</span><b>${Math.round(st.top * 3.6)} km/j</b></div>`;
-  },
-  pickStarter() {
-    AudioSys.cash();
-    DB.data.cars.push(this.stEntry);
-    DB.data.current = 0;
-    DB.save(true);
-    this.hide('starter');
-    this.toast('Selamat datang di Kota Malang! Kunjungi penanda event untuk balapan.', 'good');
-    this.g.masukKota();
   },
 
   statBars(st, cmp) {
@@ -568,6 +535,7 @@ const UI = {
       <div class="ev-head"><div class="ev-icon" style="background:${ti.color}">${ti.icon}</div>
         <div><div class="ev-title">${ev.name}</div><div class="ev-type">${ti.name} · Tier ${ev.tier}${d.done[ev.id] === 1 ? ' · 🏆 Sudah dimenangkan' : ''}</div></div></div>
       <div class="kv"><span>Jarak total</span><b>${lenKm} km${ev.loop ? ' (' + ev.laps + ' putaran)' : ''}</b></div>
+      <div class="kv"><span>Mobil disarankan</span><b>Kelas ${tier.kelas}</b></div>
       <div class="kv"><span>Lawan</span><b>${ev.type === 'drift' ? 'Skor target' : (ev.opp || 3) + ' pembalap'}</b></div>
       <div class="kv"><span>Hadiah juara 1/2/3</span><b>${tier.money.map(U.fmtMoney).join(' / ')}</b></div>
       <div class="kv"><span>Reputasi</span><b>+${tier.rep[0]} REP</b></div>
@@ -595,7 +563,7 @@ const UI = {
   // ------------------------------------------------------------ hasil
   showResults(ev, r) {
     const p = this.$('results-panel');
-    const isDrift = ev.type === 'drift';
+    const isDrift = ev.type === 'drift', player = this.g.player.model;
     const title = r.place === 1 ? 'JUARA 1!' : 'POSISI ' + r.place;
     p.innerHTML = `
       <div class="res-place ${r.place === 1 ? 'win' : ''}">${title}</div>
@@ -604,10 +572,11 @@ const UI = {
       ${!isDrift && isFinite(r.bestLap) ? `<div class="kv"><span>Putaran tercepat</span><b>${U.fmtTime(r.bestLap)}</b></div>` : ''}
       ${!isDrift ? '<p class="small muted">* = estimasi waktu (belum finis)</p>' : ''}
       <div class="reward"><span class="m">+${U.fmtMoney(r.money)}</span><span class="r">+${r.rep} REP</span></div>
-      <div class="ev-actions"><button class="btn ghost" id="rs-retry">ULANGI</button><button class="btn primary" id="rs-ok">LANJUT</button></div>`;
+      ${r.kontrak ? `<div class="kv"><span>Bonus kontrak pertama</span><b class="price">+${U.fmtMoney(r.kontrak)}</b></div><p class="small muted">${player.name} kembali ke showroom. Uangmu ${U.fmtMoney(DB.data.money)}, cukup untuk ${DATA.CARS.filter((c) => !c.hidden && c.price <= DB.data.money).length} pilihan mobil.</p>` : ''}
+      <div class="ev-actions">${r.kontrak ? '' : '<button class="btn ghost" id="rs-retry">ULANGI</button>'}<button class="btn primary" id="rs-ok">${r.kontrak ? 'PILIH MOBIL PERTAMAMU' : 'LANJUT'}</button></div>`;
     this.openOverlay('results');
     this.$('rs-ok').onclick = () => { this.closeOverlay('results'); this.g.endRace(); };
-    this.$('rs-retry').onclick = () => { this.closeOverlay('results'); this.g.restartRace(); };
+    if (!r.kontrak) this.$('rs-retry').onclick = () => { this.closeOverlay('results'); this.g.restartRace(); };
     // cek event baru terbuka
     const newly = DATA.EVENTS.filter((e) => e.req > DB.data.rep - r.rep && e.req <= DB.data.rep);
     if (newly.length) setTimeout(() => this.toast('🔓 Event baru terbuka: ' + newly.map((e) => e.name).join(', '), 'good'), 600);
@@ -660,8 +629,11 @@ const UI = {
   // ------------------------------------------------------------ garasi
   openGarage() {
     this.show('garage');
-    this.gTab = 'mine';
-    [...this.$('g-tabs').children].forEach((c) => c.classList.toggle('active', c.dataset.tab === 'mine'));
+    this.bukaTab(DATA.wajibBeli(DB.data) ? 'dealer' : 'mine');
+  },
+  bukaTab(tab) {
+    this.gTab = tab;
+    [...this.$('g-tabs').children].forEach((c) => c.classList.toggle('active', c.dataset.tab === tab));
     this.gSel = null; this.styleDraft = null;
     this.renderGarage();
   },
@@ -675,17 +647,20 @@ const UI = {
     this.wallet();
     const box = this.$('g-content');
     const d = DB.data;
-    const tab = this.gTab;
-    if (tab === 'mine') {
+    const tab = this.gTab, pj = DATA.pinjaman(d);
+    if (this.curEntry().pinjam && (tab === 'perf' || tab === 'style')) {
+      box.innerHTML = '<div class="item"><div class="name">Mobil pinjaman</div><div class="sub">Mobil showroom ini tidak bisa diubah. Selesaikan balapan pertamamu, lalu beli mobil sendiri untuk di-upgrade dan dihias.</div></div>';
+      this.previewEntry(this.curEntry());
+    } else if (tab === 'mine') {
       if (this.gSel == null) this.gSel = d.current;
       box.innerHTML = d.cars.map((c, i) => {
         const car = DATA.carById(c.model), st = DATA.computeStats(c);
         return `<div class="item ${i === this.gSel ? 'sel' : ''}" data-i="${i}">
-          <div class="row"><span class="name">${car.name}<span class="car-cls cls-${car.cls}">${car.cls}</span></span>${i === d.current ? '<span class="sub">● DIPAKAI</span>' : ''}</div>
+          <div class="row"><span class="name">${car.name}<span class="car-cls cls-${car.cls}">${car.cls}</span></span>${c.pinjam ? `<span class="sub">${c.habis ? 'SUDAH DIKEMBALIKAN' : 'PINJAMAN · 1 BALAPAN'}</span>` : i === d.current ? '<span class="sub">● DIPAKAI</span>' : ''}</div>
           <div class="sub">Rating ${st.overall.toFixed(1)} · ${Math.round(st.top * 3.6)} km/j</div>
           ${i === this.gSel ? `<div class="row" style="margin-top:8px">
             ${i !== d.current ? `<button class="btn sm primary" data-use="${i}">PAKAI</button>` : '<span></span>'}
-            ${d.cars.length > 1 ? `<button class="btn sm danger" data-sell="${i}">JUAL ${U.fmtMoney(DATA.sellPrice(c))}</button>` : ''}</div>` : ''}
+            ${d.cars.length > 1 && !c.pinjam ? `<button class="btn sm danger" data-sell="${i}">JUAL ${U.fmtMoney(DATA.sellPrice(c))}</button>` : ''}</div>` : ''}
         </div>`;
       }).join('');
       box.querySelectorAll('.item').forEach((e) => e.addEventListener('click', (ev) => {
@@ -705,10 +680,11 @@ const UI = {
       });
       this.previewEntry(d.cars[this.gSel]);
     } else if (tab === 'dealer') {
-      const cars = DATA.CARS.filter((c) => !c.hidden);
+      const cars = DATA.CARS.filter((c) => !c.hidden).sort((a, b) => a.price - b.price);
       if (this.gSel == null) this.gSel = cars[0].id;
-      box.innerHTML = cars.map((car) => {
-        const owned = d.cars.some((c) => c.model === car.id);
+      const kepala = pj ? `<div class="sec">${pj.habis ? 'Pilih mobil pertamamu' : 'Mobil pertama'} <small>${pj.habis ? cars.filter((c) => c.price <= d.money).length + ' terjangkau' : 'setelah 1 balapan'}</small></div>` : '';
+      box.innerHTML = kepala + cars.map((car) => {
+        const owned = d.cars.some((c) => c.model === car.id && !c.pinjam);
         const need = CLASS_REP[car.cls] || 0;
         const locked = d.rep < need;
         const sel = this.gSel === car.id;
@@ -727,6 +703,7 @@ const UI = {
         if (d.money < car.price) { this.toast('Uang tidak cukup', 'warn'); return; }
         if (!confirm(`Beli ${car.name} seharga ${U.fmtMoney(car.price)}?`)) return;
         d.money -= car.price;
+        d.cars = d.cars.filter((c) => !c.pinjam); // mobil pinjaman kembali ke showroom
         d.cars.push(this._dealerEntry || DATA.newCarEntry(car.id));
         d.current = d.cars.length - 1;
         DB.save(true); AudioSys.cash();

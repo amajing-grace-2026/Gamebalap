@@ -31,7 +31,7 @@ const Showroom = {
     // meja putar
     this.turn = new THREE.Group();
     s.add(this.turn);
-    const disc = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.4, 0.12, 64), new THREE.MeshStandardMaterial({ color: 0x15121f, roughness: 0.3, metalness: 0.8, envMap: World.envMap }));
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.4, 0.12, 64), new THREE.MeshStandardMaterial({ color: 0x15121f, roughness: 0.46, metalness: 0.7, envMap: World.envMap }));
     disc.position.y = 0.06;
     s.add(disc);
     const ring = new THREE.Mesh(new THREE.TorusGeometry(4.35, 0.05, 8, 96), new THREE.MeshBasicMaterial({ color: 0xff2bd6 }));
@@ -72,6 +72,22 @@ const Showroom = {
     this.car = CarFactory.build(entry, Object.assign({ noBeam: true }, opts || {}));
     this.car.position.y = 0.12;
     this.turn.add(this.car);
+    this._tapak(this.car);
+  },
+  // Ban menapak: cahaya neon & bayangan dulu melayang 4-5 cm di atas lantai dan menutupi dasar ban (tampak tenggelam).
+  // Di sini neon diturunkan ke lantai, bayangan umum diganti bayangan pekat yang pas di bawah bodi dan tiap ban.
+  _tapak(car) {
+    const u = car.userData, S = CarFactory.shared();
+    if (u.glow) { u.glow.position.y = 0.004; u.glow.material.polygonOffset = false; u.glow.renderOrder = -1; }
+    car.children.forEach((o) => { if (o.isMesh && o.material === S.shadowMat) o.visible = false; });
+    const P = 1.25, W = u.wid * P, L = u.len * P, c = Tex.canvas(256, 512), g = c.getContext('2d'), X = (x) => (x / W + 0.5) * 256, Y = (z) => (0.5 - z / L) * 512, sx = 256 / W, sz = 512 / L;
+    g.save(); g.filter = 'blur(16px)'; g.fillStyle = 'rgba(0,0,0,0.8)'; g.fillRect(X(-u.wid * 0.44), Y(u.len * 0.45), u.wid * 0.88 * sx, u.len * 0.9 * sz); g.restore();
+    u.wheels.forEach((w) => {
+      const p = w.pivot.position; g.save(); g.translate(X(p.x), Y(p.z)); g.scale(0.21 * sx, 0.27 * sz);
+      const r = g.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, 'rgba(0,0,0,1)'); r.addColorStop(0.5, 'rgba(0,0,0,0.9)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.beginPath(); g.arc(0, 0, 1, 0, 7); g.fill(); g.restore();
+    });
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(W, L), new THREE.MeshBasicMaterial({ map: Tex.make(c), transparent: true, depthWrite: false }));
+    m.rotation.x = -Math.PI / 2; m.position.y = 0.007; car.add(m); // ikut dibuang CarFactory.dispose bersama mobilnya
   },
   update(dt) {
     if (this.autoSpin) this.angle += dt * 0.25;

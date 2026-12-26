@@ -25,6 +25,7 @@ const Nyata = {
   },
   // internet lambat: gambar yang selesai sesudah game mulai menggantikan warna abu-abu sementara
   _telat(n) {
+    if (this.Kota && this.Kota.on) this.Kota.foto(n);
     const T = this._t, old = T[n]; if (!old) return;
     delete T[n]; const im = this.tex(n).image; T[n] = old;
     Object.keys(T).forEach((k) => { if (k === n || k.startsWith(n + "@")) { T[k].image = im; T[k].needsUpdate = true; } });
@@ -150,7 +151,7 @@ const Nyata = {
       this._world(sh, 1, `
         float nB = nFbm(vW / 5.0), nM2 = nFbm(vW / 0.9);
         vec3 nA; float nMed = step(5.0, vM.x), nK = vM.x - nMed * 10.0;
-        if (nMed > 0.5) nA = mapTexelToLinear(texture2D(soilMap, vW / 2.6)).rgb * vec3(0.72, 0.8, 0.95) * (0.7 + 0.45 * nB);
+        if (nMed > 0.5) nA = mapTexelToLinear(texture2D(soilMap, vW / 2.6)).rgb * vec3(0.42, 0.62, 0.42) * (0.7 + 0.45 * nB);
         else {
           nA = mapTexelToLinear(texture2D(map, vUv)).rgb * 0.8;
           // pola wajik abu-abu terang/gelap seperti trotoar di depan mal
@@ -179,9 +180,9 @@ const Nyata = {
         float nGr = smoothstep(1.02, 1.25, vColor.g / max(vColor.r, 0.001));
         float nT = clamp(mix(nL, nGl, nGr), 0.25, 1.9);
         // halaman & lahan kosong: rumput liar tumbuh berbercak
-        vec3 nWild = nG * 1.25; float nP = (1.0 - nGr) * smoothstep(0.52, 0.68, nB * 0.7 + nM * 0.3);
+        vec3 nWild = nG * 1.25; float nP = (1.0 - nGr) * smoothstep(0.36, 0.56, nB * 0.7 + nM * 0.3);
         diffuseColor.rgb *= nT * (0.5 + 0.4 * nB);
-        nY = nWild * 0.75 / max(vColor, vec3(0.02)); diffuseColor.rgb = mix(diffuseColor.rgb, nY * vec3(0.9), nP);`);
+        nY = nWild * 0.75 / max(vColor, vec3(0.02)); diffuseColor.rgb = mix(diffuseColor.rgb, nY * vec3(0.45, 0.6, 0.36), nP);`);
       sh.fragmentShader = sh.fragmentShader.replace('nY = nWild', 'vec3 nY = nWild');
     };
     m.customProgramCacheKey = () => 'nyGround';

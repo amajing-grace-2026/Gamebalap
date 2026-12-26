@@ -10,6 +10,12 @@ const MobilNyata = {
   // ciri khas tiap mobil. lampu/grill = segi empat [x (0 tengah..1 tepi), y (0 bawah..1 kap)] : dalam-bawah, luar-bawah, luar-atas, dalam-atas
   GAYA: {
     _: { lampu: [[0.52, 0.70], [0.95, 0.74], [0.95, 0.90], [0.50, 0.84]], drl: 'bawah', grill: [[0.42, 0.44], [0.50, 0.70]], buka: [[0.60, 0.08], [0.66, 0.30]], ekor: 'bar', pintu: 1, bow: 0.17 },
+    semut: { lampu: [[0.58, 0.62], [0.95, 0.66], [0.95, 0.92], [0.64, 0.90]], drl: 'keliling', grill: [[0.44, 0.40], [0.48, 0.54]], buka: [[0.50, 0.10], [0.56, 0.30]], ekor: 'tegak', pintu: 2 },
+    lawas: { lampu: [[0.56, 0.60], [0.94, 0.60], [0.94, 0.86], [0.56, 0.86]], drl: 'ganda', grill: [[0.54, 0.60], [0.54, 0.86]], buka: [[0.60, 0.10], [0.62, 0.26]], ekor: 'lebar', pintu: 2, krom: 1 },
+    kubus: { lampu: [[0.60, 0.58], [0.94, 0.58], [0.94, 0.86], [0.60, 0.86]], drl: 'atas', grill: [[0.54, 0.64], [0.54, 0.80]], buka: [[0.60, 0.12], [0.62, 0.34]], ekor: 'tegak', pintu: 2 },
+    griya: { lampu: [[0.52, 0.66], [0.95, 0.72], [0.95, 0.92], [0.50, 0.86]], drl: 'atas', grill: [[0.44, 0.46], [0.46, 0.84]], buka: [[0.60, 0.10], [0.66, 0.34]], ekor: 'tegak', pintu: 2, krom: 1 },
+    rimba: { lampu: [[0.60, 0.60], [0.93, 0.60], [0.93, 0.88], [0.60, 0.88]], drl: 'ganda', grill: [[0.56, 0.56], [0.56, 0.88]], buka: [[0.64, 0.10], [0.70, 0.40]], ekor: 'tegak', pintu: 2 },
+    klasik: { lampu: [[0.60, 0.62], [0.92, 0.62], [0.92, 0.88], [0.60, 0.88]], drl: 'ganda', grill: [[0.50, 0.50], [0.52, 0.72]], buka: [[0.56, 0.10], [0.60, 0.26]], ekor: 'bulat', pintu: 1, krom: 1 },
     pixel: { lampu: [[0.56, 0.66], [0.95, 0.70], [0.95, 0.92], [0.60, 0.90]], drl: 'keliling', grill: [[0.50, 0.60], [0.54, 0.72]], buka: [[0.55, 0.12], [0.62, 0.40]], ekor: 'tegak', pintu: 2 },
     vespera: { lampu: [[0.54, 0.72], [0.95, 0.78], [0.95, 0.90], [0.50, 0.82]], drl: 'bawah', grill: [[0.34, 0.40], [0.44, 0.66]], buka: [[0.62, 0.08], [0.68, 0.28]], ekor: 'bulat', pintu: 1 },
     rondo: { lampu: [[0.50, 0.68], [0.95, 0.72], [0.95, 0.90], [0.46, 0.86]], drl: 'atas', grill: [[0.36, 0.42], [0.42, 0.86]], buka: [[0.60, 0.08], [0.64, 0.28]], ekor: 'lebar', pintu: 2, krom: 1 },
@@ -166,7 +172,7 @@ const MobilNyata = {
     const at = (k, y) => { const h = C(y / H, 0, 1.05); return [xb(k[0]) * (1 - tum * Math.pow(h, 1.35)), d.deck(k[0]) - 0.012 + y, k[0]]; };
     const rows = lite ? [0, 0.12, 0.85, 1] : [0, 0.03, 0.35, 0.65, 0.9, 0.965, 1];
     const rowY = (h, r) => { const b = Math.min(0.07, h * 0.4), l = Math.min(0.03, h * 0.2); if (lite) return r === 0 ? 0 : r === 1 ? h : r < 0.5 ? l : h - b; return r === 0 ? 0 : r === 0.03 ? l : r === 1 ? h : r === 0.965 ? h - b * 0.35 : r === 0.9 ? h - b : l + (h - b - l) * r; };
-    const zC = zr + (zu - zr) * (car.id === 'pixel' ? 0.9 : 0.55);
+    const zC = zr + (zu - zr) * (/^(pixel|semut|kubus|griya|rimba)$/.test(car.id) ? 0.9 : 0.55);
     [-1, 1].forEach((sd) => {
       const g = K.map((k) => rows.map((r) => { const h = k[1] * H, p = at(k, rowY(h, r)); if (r === 1) p[0] -= Math.min(0.03, h * 0.2); p[0] *= sd; return p; }));
       B.grid((i, j) => {
@@ -242,7 +248,7 @@ const MobilNyata = {
       B.patch('merah', rf(0.008), q(rect(0.72, 0.9, 0.27, 0.31), sd), 3, 1, ro);
     });
     // knalpot
-    const ex = jade ? [-0.33, -0.24, 0.24, 0.33] : car.cls === 'D' && !S.tengah ? [0.31] : car.cls === 'C' || car.cls === 'D' ? [-0.31, 0.31] : [-0.34, -0.26, 0.26, 0.34], er = jade ? 0.042 : 0.043, exP = [];
+    const ex = jade ? [-0.33, -0.24, 0.24, 0.33] : (car.cls === 'D' || car.cls === 'E') && !S.tengah ? [0.31] : car.cls === 'C' || car.cls === 'D' ? [-0.31, 0.31] : [-0.34, -0.26, 0.26, 0.34], er = jade ? 0.042 : 0.043, exP = [];
     ex.forEach((x) => { const y = c + 0.085, z = d.rz(y) + 0.075; exP.push([x * d.W, y, z - 0.07]); B.geo('chrome', new THREE.CylinderGeometry(er, er, 0.16, lite ? 8 : 18, 1, true).rotateX(Math.PI / 2), x * d.W, y, z); B.geo('dark', new THREE.CircleGeometry(er * 0.97, lite ? 8 : 18), x * d.W, y, z - 0.03, 0, Math.PI); if (!lite) B.geo('chrome', new THREE.TorusGeometry(er, 0.006, 6, 18), x * d.W, y, z - 0.08); });
     const plr = d.rear(0, S.ekor === 'bar' || S.ekor === 'garis' ? 0.46 : 0.6, 0.012);
 

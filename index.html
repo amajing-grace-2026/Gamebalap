@@ -7,7 +7,7 @@
 <meta name="description" content="Game balap jalanan malam di browser: free roam, tuning, drift, drag, sirkuit dan sprint.">
 <link rel="preload" as="image" href="icons/sampul.webp" media="(min-aspect-ratio: 1/1)" fetchpriority="high">
 <link rel="preload" as="image" href="icons/sampul-hp.webp" media="(max-aspect-ratio: 1/1)" fetchpriority="high">
-<link rel="stylesheet" href="css/style.css?v=67c09946">
+<link rel="stylesheet" href="css/style.css?v=f9214d93">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#07050f">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -74,20 +74,6 @@
 // tombol yang ditekan sebelum skrip game selesai dimuat dicatat, lalu dijalankan begitu siap
 addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('#auth button[id]'); if (b && !window.NR_SIAP) { window.NR_AWAL = b.id; b.classList.add('ditekan'); } });
 </script>
-
-<!-- ============ PILIH MOBIL PERTAMA ============ -->
-<div id="starter" class="screen">
-  <div class="starter-top">
-    <h1>PILIH MOBIL PERTAMAMU</h1>
-    <p>Gratis! Mobil lain bisa dibeli nanti di Dealer.</p>
-  </div>
-  <div class="panel starter-card" id="st-card"></div>
-  <div class="starter-act">
-    <button class="btn round" id="st-prev">◀</button>
-    <button id="st-pick" class="btn primary big">AMBIL MOBIL INI</button>
-    <button class="btn round" id="st-next">▶</button>
-  </div>
-</div>
 
 <!-- ============ HUD ============ -->
 <div id="hud" class="hidden">
@@ -333,7 +319,7 @@ window.NR_KOTA = [
   'js/roboh.js?v=655801af',
   'js/parkir.js?v=0ede6a55',
   'js/glb.js?v=c1adcfa5',
-  'js/malang-nyata.js?v=1fa007a5',
+  'js/malang-nyata.js?v=5789ad38',
   'js/malang-dieng.js?v=f5dbf1e6',
   'js/malang-langsep.js?v=57bf6d49',
   'js/malang-ijen.js?v=855a55b3',
@@ -343,12 +329,13 @@ window.NR_KOTA = [
   'js/malang-hakim.js?v=9dfc8863',
   'js/malang-merdeka.js?v=b7aab247',
   'js/malang-kayutangan.js?v=f0db7482',
-  'js/world-malang.js?v=bf8f709f',
-  'js/malang-muat.js?v=aedd2d26',
+  'js/malang-kota.js?v=225ec40c',
+  'js/world-malang.js?v=2972ddcf',
+  'js/malang-muat.js?v=a9f25880',
   'js/malang-lantai.js?v=28f48f58',
   'js/malang-paket.js?v=4c1bcc0d',
   'js/post.js?v=7e6a09ab',
-  'js/race.js?v=7c2bba80',
+  'js/race.js?v=cb198885',
   'js/designer.js?v=1bff8182',
   'js/gps.js?v=74b50c41',
   'js/tester.js?v=f08e8e1a',
@@ -379,20 +366,20 @@ window.NR_UNDUH = function () {
 window.NR_JAUH = 'js/malang-jauh.js?v=a9d5f686';
 </script>
 <script defer onload="NR_UNDUH()" src="js/pustaka/three.min.js?v=15ed3c8d"></script>
-<script defer src="js/config.js?v=cd11bb5e"></script>
+<script defer src="js/config.js?v=8d0d8732"></script>
 <script defer src="js/utils.js?v=5fe2ebf7"></script>
-<script defer src="js/data.js?v=27d553ff"></script>
-<script defer src="js/db.js?v=36cacacf"></script>
+<script defer src="js/data.js?v=7f8fc980"></script>
+<script defer src="js/db.js?v=840357b4"></script>
 <script defer src="js/audio.js?v=98686c7a"></script>
 <script defer src="js/world.js?v=37bc839a"></script>
 <script defer src="js/car.js?v=ddb8acec"></script>
-<script defer src="js/mobil-nyata.js?v=242c9c49"></script>
+<script defer src="js/mobil-nyata.js?v=fdfee4e0"></script>
 <script defer src="js/aksesori.js?v=a74cf1b4"></script>
-<script defer src="js/showroom.js?v=bf36ddb6"></script>
+<script defer src="js/showroom.js?v=ea78d276"></script>
 <script defer src="js/footer.js?v=8da00ccb"></script>
-<script defer src="js/ui.js?v=bd8d9fe6"></script>
-<script defer src="js/tombol.js?v=d0198228"></script>
-<script defer src="js/main.js?v=42268037"></script>
+<script defer src="js/ui.js?v=8a2e593f"></script>
+<script defer src="js/tombol.js?v=2a75966d"></script>
+<script defer src="js/main.js?v=a835200f"></script>
 <!-- Amajing Portal: catat waktu main, rekor, koin. Hanya aktif di situs yang punya folder portal. -->
 <script>window.AMJ_GAME='neonrush';if(location.protocol.indexOf('http')===0&&location.pathname.split('/').length>2)(function(d){var s=d.createElement('script');s.async=true;s.src='../5bip-xdq3-ghj1/sdk.js?h='+Math.floor(Date.now()/864e5);d.head.appendChild(s)})(document)</script>
 </body>
