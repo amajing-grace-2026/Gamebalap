@@ -415,6 +415,7 @@ const Game = {
     if (this.state !== 'roam' && this.state !== 'race') return;
     if (UI.anyOverlay()) {
       if (UI.isOpen('results')) return;
+      if (UI._keJeda) { ['settings', 'help', 'leader'].forEach((o) => UI.isOpen(o) && UI.closeOverlay(o)); if (UI.isOpen('pause')) return; }
       OVERLAYS.forEach((o) => UI.hide(o));
       this.paused = false;
     } else UI.openPause();
@@ -463,6 +464,20 @@ const Game = {
     this.camera.position.set(p.x - Math.sin(p.h) * 7, gy + 3, p.z - Math.cos(p.h) * 7);
     this.camera.lookAt(p.x, gy + 1, p.z);
   },
+  // titik mata kamera depan: tepat di depan kaca, di atas kap. Tinggi kap diukur dari bodi yang sebenarnya, jadi tak pernah tertutup bodi
+  _mata(p) {
+    const u = p.mesh.userData; if (u.mata) return u.mata;
+    const sh = p.model.shape, zf = sh.cabOff + sh.cabLen / 2; let y = 0;
+    const z = Math.min(zf + 0.12, sh.len / 2 - 0.5), rc = new THREE.Raycaster(), k = new THREE.Vector3(0, -1, 0);
+    p.mesh.updateMatrixWorld(true);
+    k.transformDirection(u.body.matrixWorld);
+    const isi = []; u.body.traverse((o) => { if (o.isMesh && o.visible && o.geometry && o.geometry.attributes.position) isi.push(o); });
+    for (let i = 0; i <= 6; i++) { // titik tertinggi dari kaca depan sampai moncong
+      rc.set(u.body.localToWorld(new THREE.Vector3(0, 4, z + (sh.len / 2 - 0.1 - z) * i / 6)), k);
+      const h = rc.intersectObjects(isi, false)[0]; if (h) y = Math.max(y, u.body.worldToLocal(h.point.clone()).y);
+    }
+    return (u.mata = { y: (y || sh.clear + sh.hgt) + 0.3, z });
+  },
   updateCamera(dt) {
     const p = this.player, cam = this.camera, cs = this.camState; World.asalY = p.gy == null ? 1e9 : p.gy;
     const mode = this.settings.cam;
@@ -474,10 +489,9 @@ const Game = {
     const fx = Math.sin(cs.h), fz = Math.cos(cs.h);
     const gy = p.gy || 0;
     if (mode === 2) {
-      const sh = p.model.shape;
-      const y = gy + sh.clear + sh.hgt + sh.cabH * 0.75;
+      const m = this._mata(p), y = gy + m.y;
       const ahead = World.heightAt(p.x + Math.sin(p.h) * 30, p.z + Math.cos(p.h) * 30) - gy;
-      cam.position.set(p.x + Math.sin(p.h) * 0.3, y, p.z + Math.cos(p.h) * 0.3);
+      cam.position.set(p.x + Math.sin(p.h) * m.z, y, p.z + Math.cos(p.h) * m.z);
       cam.lookAt(p.x + Math.sin(p.h) * 30, y - 0.6 + ahead, p.z + Math.cos(p.h) * 30);
     } else {
       const dist = (mode === 0 ? 6.4 : 9.5) + sp * 0.025;

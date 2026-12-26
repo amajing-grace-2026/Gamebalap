@@ -73,8 +73,8 @@ float nrPola(vec3 p, float s) {
     return (this.cache[key] = out);
   },
   // pasang ke bodi; kembalikan objek yang bergerak (sayap aktif) atau null
-  sayap(body, tipe, W, y, z, paint, lite) {
-    const G = this.geo(tipe, W), M = MobilNyata.mats(), g = new THREE.Group(), cat = paint._strip ? paint.clone() : paint; g.position.set(0, y, z); body.add(g);
+  sayap(body, tipe, W, y, z, paint, lite, rendah = 1) {
+    const G = this.geo(tipe, W), M = MobilNyata.mats(), g = new THREE.Group(), cat = paint._strip ? paint.clone() : paint; g.position.set(0, y, z); g.scale.y = rendah; body.add(g);
     const pasang = (geo, m, ke) => { const o = new THREE.Mesh(geo, m); o.castShadow = !lite; ke.add(o); return o; };
     if (tipe !== 9) { Object.keys(G).forEach((k) => pasang(G[k], k === 'paint' ? cat : lite ? M.litDark : M.black, g)); return null; }
     const naik = new THREE.Group(), bilah = new THREE.Group(); g.add(naik); naik.add(bilah); naik.position.set(0, 0.05, -0.06);

@@ -280,42 +280,58 @@ const MobilNyata = {
       // garis bumper belakang, tepi pintu bagasi, ceruk plat, lampu rem ketiga
       const by = jade ? 0.38 : 0.44, rl = rf(0.0025), gr2 = [0.008, 0.012];
       B.line('dark', rl, [[-1, by + 0.05], [-0.62, by], [0.62, by], [1, by + 0.05]], gr2, ro, 8);
-      if (!jade && !S.tengah) [-1, 1].forEach((sd) => B.line('dark', rl, [[sd * 0.82, 0.985], [sd * 0.34, by + 0.16], [sd * 0.31, by]].slice(S.ekor === 'bar' || S.ekor === 'garis' ? 3 : 0), gr2, ro, 6));
+      if (!jade && !S.tengah) [-1, 1].forEach((sd) => { const xg = { bulat: 0.42, tegak: 0.62, tiga: 0.33, lebar: 0.39 }[S.ekor]; if (xg) B.line('dark', rl, [[sd * 0.82, 0.985], [sd * (xg + 0.03), 0.985], [sd * xg, 0.95], [sd * xg, by + 0.07], [sd * (xg - 0.04), by]], gr2, ro, 6); }); // tutup bagasi turun di sisi dalam lampu, tidak memotong lampu
       if (!S.tengah) { const zt3 = d.zr + 0.05; B.box('merah', 0, d.deck(zt3) + 0.045, zt3 + 0.02, 0.3, 0.016, 0.02); }
       // plat nomor (rangka)
       B.box('black', 0, pl[1], pl[2], 0.46, 0.135, 0.02); B.box('black', 0, plr[1], plr[2] - 0.004, 0.46, 0.135, 0.02);
       // ---- interior (setir kanan)
       const yb = d.deck(0), iz = jade ? 0.05 : zt - 0.42, wx = d.W / 2 * 0.74;
-      B.box('kabin', 0, yb - 0.42, (zf + zr) / 2, wx * 2, 0.04, zf - zr); [-1, 1].forEach((sd) => B.box('kabin', sd * (wx + 0.03), yb - 0.22, (zf + zr) / 2, 0.05, 0.42, zf - zr - 0.1));
-      B.box('kabin', 0, yb - 0.02, zf - 0.22, wx * 2, 0.14, 0.42); B.box('kabin', 0, yb - 0.24, (zr + zu) / 2, wx * 2, 0.42, Math.max(0.1, zu - zr));
-      const seat = (x, z) => { B.geo('jok', new THREE.SphereGeometry(1, 12, 8), x, yb - 0.27, z + 0.12, 0, 0, 0, 0.25, 0.1, 0.29); B.geo('jok', new THREE.SphereGeometry(1, 12, 10), x, yb - 0.02, z - 0.17, -0.2, 0, 0, 0.24, 0.34, 0.09); B.geo('jok', new THREE.SphereGeometry(1, 10, 8), x, yb + 0.32 * Math.min(1, H / 0.5), z - 0.25, -0.15, 0, 0, 0.12, 0.085, 0.05); };
-      seat(-0.36, iz); seat(0.36, iz);
-      if (S.pintu === 2) { B.box('jok', 0, yb - 0.06, iz - 0.98, wx * 1.8, 0.5, 0.14, -0.2); }
+      // Tinggi kulit mobil (kaca, atap, penutup mesin) di atas titik (x, z). Semua isi kabin diukur ke sini supaya tak ada yang menembus keluar.
+      const kulit = {}, simpan = (t) => { for (let k = Math.floor(t[0] * 10); k <= Math.floor(t[1] * 10); k++) (kulit[k] || (kulit[k] = [])).push(t); }; ['glass', 'paint', 'black', 'dark'].forEach((m) => { const P = B.T[m] || []; for (let i = 0; i < P.length; i += 9) { const z0 = Math.min(P[i + 2], P[i + 5], P[i + 8]), z1 = Math.max(P[i + 2], P[i + 5], P[i + 8]); if (Math.max(P[i + 1], P[i + 4], P[i + 7]) > yb - 0.2 && z1 > zr - 0.3 && z0 < zf + 0.3) simpan([z0, z1, P[i], P[i + 1], P[i + 2], P[i + 3], P[i + 4], P[i + 5], P[i + 6], P[i + 7], P[i + 8]]); } });
+      const langit = (x, z) => { let y = -1; for (const t of kulit[Math.floor(z * 10)] || []) { if (z < t[0] || z > t[1]) continue; const e = (t[7] - t[10]) * (t[2] - t[8]) + (t[8] - t[5]) * (t[4] - t[10]); if (Math.abs(e) < 1e-10) continue; const u = ((t[7] - t[10]) * (x - t[8]) + (t[8] - t[5]) * (z - t[10])) / e, v = ((t[10] - t[4]) * (x - t[8]) + (t[2] - t[8]) * (z - t[10])) / e; if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue; y = Math.max(y, u * t[3] + v * t[6] + (1 - u - v) * t[9]); } return y; };
+      const ruang = (x, z, r, q) => Math.min(...[-1, 0, 1].map((i) => Math.min(langit(x + i * r, z - q), langit(x + i * r, z + q))));
+      const isi = (m, y, z, w, h, l, rx = 0) => B.geo(m, new THREE.BoxGeometry(w, h, l, 10, 2, 4), 0, y, z, rx);
+      const zd2 = Math.max(zr, tz + 0.36); // isi kabin berhenti sebelum bumper belakang
+      isi('kabin', yb - 0.42, (zf + zd2) / 2, wx * 2, 0.04, zf - zd2); [-1, 1].forEach((sd) => B.box('kabin', sd * (wx + 0.03), yb - 0.22, (zf + zd2) / 2, 0.05, 0.42, zf - zd2 - 0.1));
+      isi('kabin', yb - 0.02, zf - 0.22, wx * 2, 0.14, 0.42); isi('kabin', yb - 0.24, (zd2 + Math.max(zu, zd2 + 0.1)) / 2, wx * 2, 0.42, Math.max(0.1, zu - zd2));
+      // jok depan: maju/turun secukupnya sampai sandaran kepala berjarak 4 cm dari kaca & atap
+      const kep = 0.32 * Math.min(1, H / 0.5); let zj = iz, turun = 9, nilai = 9;
+      for (let f = 0; f <= 0.36; f += 0.03) { const z = iz + f, k = Math.max(0, yb + kep + 0.125 - ruang(0.36, z - 0.25, 0.13, 0.07), yb + 0.36 - ruang(0.36, z - 0.19, 0.22, 0.06)), n = Math.max(0, k - 0.04) + f * 0.1; if (n < nilai) { nilai = n; zj = z; turun = k; } }
+      const tj = Math.min(turun, 0.15), pk = Math.max(0.6, 1 - Math.max(0, turun - 0.15) / 0.5);
+      const seat = (x, z) => { const y = yb - tj; B.geo('jok', new THREE.SphereGeometry(1, 12, 8), x, y - 0.27, z + 0.12, 0, 0, 0, 0.25, 0.1, 0.29); B.geo('jok', new THREE.SphereGeometry(1, 12, 10), x, y - 0.02 - 0.34 * (1 - pk), z - 0.17, -0.2, 0, 0, 0.24, 0.34 * pk, 0.09); B.geo('jok', new THREE.SphereGeometry(1, 10, 8), x, y + kep - 0.68 * (1 - pk), z - 0.25, -0.15, 0, 0, 0.12, 0.085, 0.05); };
+      seat(-0.36, zj); seat(0.36, zj);
+      if (S.pintu === 2) { // jok belakang: sejauh mungkin ke belakang selama masih di bawah atap
+        let zb2 = zj - 0.72, tb = 9; for (let f = 0; f <= 0.27; f += 0.03) { const z = zj - 0.98 + f, k = Math.max(0, yb + 0.23 - ruang(0.45, z - 0.06, 0.1, 0.08)); if (k < tb - 0.01) { tb = k; zb2 = z; } }
+        tb = Math.min(tb, 0.25); isi('jok', yb - 0.06 - tb, zb2, wx * 1.7, 0.5, 0.14, -0.2); isi('jok', yb - 0.3 - Math.min(tb, 0.05), zb2 + 0.25, wx * 1.7, 0.12, 0.42);
+      }
       B.geo('kabin', new THREE.TorusGeometry(0.165, 0.016, 8, 22), -0.36, yb + 0.03, zf - 0.5, -0.45); B.box('kabin', -0.36, yb + 0.03, zf - 0.5, 0.3, 0.03, 0.02, -0.45);
-      if (!jade) B.geo('kabin', new THREE.PlaneGeometry(1.0, Math.max(0.2, zt - zu)), 0, yb + H * 0.95, (zt + zu) / 2, Math.PI / 2);
+      if (!jade) B.geo('kabin', new THREE.PlaneGeometry(1.0, Math.max(0.2, zt - zu), 8, 8), 0, yb + H * 0.95, (zt + zu) / 2, Math.PI / 2);
+      // pengaman terakhir: titik yang masih menyentuh kulit ditarik ke dalam
+      ['jok', 'kabin'].forEach((m) => { const P = B.T[m]; for (let i = 0; i < P.length; i += 3) { if (P[i + 1] < yb - 0.25) continue; for (let n = 0; n < 14; n++) { const y = langit(P[i], P[i + 2]); if (y > yb - 0.06) { P[i + 1] = Math.min(P[i + 1], y - 0.02); break; } if (y > P[i + 1] + 0.02) break; P[i] *= 0.96; P[i + 2] += (zj - 0.3 - P[i + 2]) * 0.04; } } });
       if (!jade) B.box('black', 0, yb + H * 0.83, zt + 0.1, 0.2, 0.05, 0.02);
     } else B.box('dark', 0, belt - 0.02, (zf + zr) / 2, d.W * 0.7, 0.05, zf - zr - 0.1);
 
     // ---- body kit & spoiler
     if (st.kit >= 1) {
       bibir(c - 0.03, 0.09, 0.022, 0.99);
-      [-1, 1].forEach((sd) => { B.box('dark', sd * (d.x(0, c + 0.05) + 0.005), c + 0.005, 0, 0.12, 0.03, (wb - Ra) * 2 - 0.02); B.box('dark', sd * d.W * 0.41, c + 0.09, d.fz(c + 0.1) - 0.17, 0.02, 0.13, 0.16, 0, sd * 0.3); });
-      [-0.24, -0.12, 0, 0.12, 0.24].forEach((x) => B.box('dark', x * d.W, c + 0.03, d.rz(c) - 0.03, 0.015, 0.11, 0.26));
+      [-1, 1].forEach((sd) => { B.box('dark', sd * (d.x(0, c + 0.05) - 0.02), c + 0.005, 0, 0.12, 0.03, (wb - Ra) * 2 - 0.02); const p = d.front(sd * 0.86, 0.12); B.box('dark', p[0], c + 0.05, p[2] - 0.045, 0.016, 0.11, 0.15, 0, sd * 0.45); }); // sirip menempel di sudut bumper
+      [-0.24, -0.12, 0, 0.12, 0.24].forEach((x) => B.box('dark', x * d.W, c + 0.035, d.rz(c) + 0.075, 0.015, 0.1, 0.26));
     }
     if (st.kit === 2) [-1, 1].forEach((sd) => [wb, -wb].forEach((w) => { const g = []; for (let i = 0; i <= (lite ? 8 : 20); i++) { const a = Math.PI * i / (lite ? 8 : 20), f = (r, o) => { const z = w + r * Math.cos(a), y = R + r * Math.sin(a), yy = Math.min(y, d.deck(z) - 0.012), p = d.side(z, yy, o); p[0] *= sd; return p; }; g.push([f(Ra * 0.999, 0), f(Ra * 1.0, 0.03), f(Ra * 1.1, 0.026), f(Ra * 1.16, 0)]); } B.grid('paint', g, [sd, 0.1, 0]); }));
-    const zs = tz + 0.2, ys = d.top(0, tz + 0.12)[1];
+    // hatchback & MPV: sayap duduk di ujung atap (di bagasi ia memotong kaca belakang)
+    const atap = /^(pixel|semut|kubus|griya|rimba)$/.test(car.id), zs = atap ? zu + 0.14 : tz + 0.2, ys = atap ? d.deck(zs) + H - 0.015 : d.top(0, tz + 0.12)[1], Ws = atap ? d.W * 0.8 : d.W;
     if (st.spoiler === 1 || st.spoiler === 2) { const h = st.spoiler === 1 ? 0.035 : 0.085, w = 0.9; const g = []; for (let i = 0; i <= 12; i++) { const x = -w + 2 * w * i / 12, p = d.top(x, tz + 0.24), r = d.top(x, tz + 0.01), e = 1 - Math.pow(Math.abs(x) / w, 6) * 0.9; g.push([p, [r[0], r[1] + h * e, r[2] - 0.035], [r[0], r[1] + h * e - 0.02, r[2] - 0.035], [r[0], r[1] - 0.01, r[2]]]); } B.grid('paint', g, (p) => [0, 1, -0.3]); }
     if (st.spoiler === 3 || st.spoiler === 4) { // 5 ke atas: js/aksesori.js
-      const h = st.spoiler === 3 ? 0.27 : 0.33, wing = (m, y, z, ch) => { const s = new THREE.Shape(); s.moveTo(ch / 2, 0); s.quadraticCurveTo(ch * 0.2, -0.045, -ch / 2, 0.03); s.lineTo(-ch / 2, 0.042); s.quadraticCurveTo(ch * 0.2, 0.0, ch / 2, 0.012); s.closePath(); const w = d.W * 0.94; B.geo(m, new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false, curveSegments: lite ? 3 : 8 }).translate(0, 0, -w / 2), 0, y, z, 0, -Math.PI / 2, 0); };
+      const h = (st.spoiler === 3 ? 0.27 : 0.33) * (atap ? 0.62 : 1), wing = (m, y, z, ch) => { const s = new THREE.Shape(); s.moveTo(ch / 2, 0); s.quadraticCurveTo(ch * 0.2, -0.045, -ch / 2, 0.03); s.lineTo(-ch / 2, 0.042); s.quadraticCurveTo(ch * 0.2, 0.0, ch / 2, 0.012); s.closePath(); const w = Ws * 0.94; B.geo(m, new THREE.ExtrudeGeometry(s, { depth: w, bevelEnabled: false, curveSegments: lite ? 3 : 8 }).translate(0, 0, -w / 2), 0, y, z, 0, -Math.PI / 2, 0); };
       wing(st.spoiler === 4 ? 'black' : 'paint', ys + h, zs - 0.06, 0.32); if (st.spoiler === 4) wing('paint', ys + h + 0.11, zs - 0.16, 0.2);
-      [-1, 1].forEach((sd) => { B.box('black', sd * d.W * 0.27, ys + h / 2 - 0.02, zs, 0.022, h + 0.04, 0.13, 0.12); B.box('paint', sd * d.W * 0.47, ys + h + (st.spoiler === 4 ? 0.05 : 0.01), zs - 0.08, 0.016, st.spoiler === 4 ? 0.24 : 0.15, 0.36); });
+      [-1, 1].forEach((sd) => { B.box('black', sd * Ws * 0.27, ys + h / 2 - 0.02, zs, 0.022, h + 0.04, 0.13, 0.12); B.box('paint', sd * Ws * 0.47, ys + h + (st.spoiler === 4 ? 0.05 : 0.01), zs - 0.08, 0.016, st.spoiler === 4 ? 0.24 : 0.15, 0.36); });
     }
     if (jade && !lite) { // rusuk kanopi & sirip penutup mesin
       const rib = (k) => { const g = []; const h = k[1] * H; for (let i = 0; i <= 20; i++) { const a = -1 + 2 * i / 20, y = h * (1 - Math.pow(Math.abs(a), 8)), e = at(k, Math.abs(a) > 0.86 ? h * (1 - (Math.abs(a) - 0.86) / 0.14) : h), x = Math.abs(a) > 0.86 ? Math.sign(a) * (e[0] + 0.004) : a / 0.86 * (at(k, h)[0] - 0.03), yy = Math.abs(a) > 0.86 ? e[1] : e[1] + 0.045 * (1 - Math.pow(a / 0.86, 2)) + 0.006, zz = k[0] + (Math.abs(a) > 0.86 ? 0 : bow * U.lerp(0.4, -0.24, C((zt - k[0]) / (zt - zu), 0, 1)) * (1 - Math.pow(a / 0.86, 2))); g.push([[x, yy, zz - 0.014], [x, yy, zz + 0.014]]); } B.grid('rusuk', g, (p) => [p[0], 0.6, 0]); };
       K.filter((k) => k[2] === 1 && Math.abs(k[0] + 0.12) < 0.01).forEach(rib);
       for (let i = 0; i < 5; i++) { const z = -0.72 - i * 0.17, mid = topG.map((r) => r[(r.length - 1) / 2]); let j = 0; while (j < mid.length - 2 && mid[j + 1][2] > z) j++; const a = mid[j], b = mid[j + 1], t = (a[2] - z) / (a[2] - b[2] || 1), y = a[1] + (b[1] - a[1]) * t, m = Math.atan2(a[1] - b[1], a[2] - b[2]); B.box('dark', 0, y + 0.004, z, 0.6, 0.03, 0.075, -m + 0.12); }
     }
-    const out = { d, exP, pl, plr, geo: {} };
+    const out = { d, exP, pl, plr, sayap: [Ws, ys, zs], rendah: atap ? 0.68 : 1, geo: {} };
     Object.keys(B.T).forEach((m) => { out.geo[m] = this.smooth(B.T[m]); });
     return (this.cache[key] = out);
   },
@@ -384,13 +400,13 @@ const MobilNyata = {
     const glass = new THREE.MeshStandardMaterial({ color: [0x2a343a, 0x141a1e, 0x0a0d10, 0x040405][tint], roughness: 0.04, metalness: 0.35, envMap: envM, envMapIntensity: 1.5, transparent: !lite, opacity: lite ? 1 : [0.42, 0.66, 0.86, 0.97][tint] });
     if (jade) { glass.color.set(0x0a78b4); glass.envMapIntensity = 0.7; if (!lite) glass.opacity = 0.5; }
     const tailMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 0.02, 0.05) });
-    const rimMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(st.rim || '#c9ced6'), roughness: 0.24, metalness: 0.9, envMap: envM });
+    const rimMat = new THREE.MeshStandardMaterial({ color: CarFactory.warnaVelg(st.rim), roughness: 0.24, metalness: 0.9, envMap: envM });
     const mat = (k) => (k === 'paint' ? paint : k === 'glass' ? glass : k === 'tail' ? tailMat : k === 'head' ? S.head : lite && (k === 'black' || k === 'lens') ? M.litDark : M[k]);
     Object.keys(A.geo).forEach((k) => { const m = new THREE.Mesh(A.geo[k], mat(k)); m.castShadow = k === 'paint' || k === 'dark' || (!lite && (k === 'glass' || k === 'black')); if (k === 'glass') m.renderOrder = 2; body.add(m); });
     if (!lite) { const P = this.plat(); [[A.pl, 0, 0.0115], [A.plr, Math.PI, -0.0155]].forEach(([p, ry, o]) => { const m = new THREE.Mesh(P.geo, P.m); m.position.set(0, p[1], p[2] + o); m.rotation.y = ry; body.add(m); }); }
 
     if (!lite) Aksesori.strip(paint, st, sh);
-    const sayapAktif = st.spoiler > 4 ? Aksesori.sayap(body, st.spoiler, d.W, d.top(0, d.tz + 0.12)[1], d.tz + 0.2, paint, lite) : null;
+    const sayapAktif = st.spoiler > 4 ? Aksesori.sayap(body, st.spoiler, ...A.sayap, paint, lite, A.rendah) : null;
     // --- stiker samping & livery mengikuti lekuk bodi
     const decal = (g, m) => { const o = new THREE.Mesh(g, m); o.renderOrder = 1; body.add(o); };
     if (st.vinyl > 0 && !lite) { const tex = F.vinylTex(st.vinyl, st.vinylColor || '#ffffff', st.paint), vm = new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: fin.rough, metalness: fin.metal * 0.5, polygonOffset: true, polygonOffsetFactor: -2, depthWrite: false, envMap: envM, envMapIntensity: 0.8 }); [-1, 1].forEach((sd) => decal(this.sideDecal(d, sd, -d.L * 0.42, d.L * 0.42, d.c + 0.06, d.belt - 0.05), vm)); }

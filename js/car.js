@@ -75,6 +75,8 @@ const CarFactory = {
       if (g && g.player && g.player.entry && g.player.entry.model === id && !g.player.mesh.userData.custom3d && g.state !== 'race') g.buildPlayer();
     } catch (e) { console.warn('Gagal memasang model yang baru termuat', e); }
   },
+  // velg bawaan (perak) tetap terang; warna pilihan pemain ditampilkan sesuai contoh warnanya
+  warnaVelg(w) { const c = new THREE.Color(w || '#c9ced6'); return !w || w === DATA.defaultStyle().rim ? c : c.convertSRGBToLinear(); },
   buildCustom(entry, cm, opts) {
     const S = this.shared();
     const sh = DATA.carById(entry.model).shape;
@@ -83,12 +85,12 @@ const CarFactory = {
     const body = new THREE.Group();
     root.add(body);
     const model = cm.scene.clone(true);
-    const paintCol = new THREE.Color(st.paint);
+    const paintCol = new THREE.Color(st.paint).convertSRGBToLinear(); // tanpa ini cat merah tampil merah muda pucat
     const wheels = [];
     const tailMat = new THREE.MeshBasicMaterial({ color: 0x8a0010 });
     const fin = DATA.STYLE.finishes.find((f) => f.id === st.finish) || DATA.STYLE.finishes[0];
     // velg & kaca bawaan model dipertahankan selama pemain belum memilih selain pilihan bawaan
-    const rimCol = st.rim && st.rim !== DATA.defaultStyle().rim ? new THREE.Color(st.rim) : null;
+    const rimCol = st.rim && st.rim !== DATA.defaultStyle().rim ? this.warnaVelg(st.rim) : null;
     const tint = st.tint == null ? 1 : st.tint;
     const glowCol = st.glow ? new THREE.Color(st.glow) : null;
     let catBodi = null;
@@ -434,7 +436,7 @@ const CarFactory = {
 
     const envM = opts.env || World.envMap;
     const paintOpts = {
-      color: new THREE.Color(st.paint), roughness: fin.rough, metalness: fin.metal,
+      color: new THREE.Color(st.paint).convertSRGBToLinear(), roughness: fin.rough, metalness: fin.metal,
       envMap: envM, envMapIntensity: fin.id === 'matte' ? 0.3 : 1.15,
     };
     // cat mengkilap memakai lapisan clearcoat (seperti cat mobil asli); mobil lalu lintas (lite) cukup Standard
@@ -485,7 +487,21 @@ const CarFactory = {
       cp.setX(i, cp.getX(i) * (1 - 0.24 * k));
     }
     cabGeo.computeVertexNormals();
-    body.add(new THREE.Mesh(cabGeo, glass));
+    // van & bus: atap dan pilar bercat, bukan kaca seluruhnya. Segitiga atap dipisah dari kaca; pilar = pita di sisi miring kabin
+    const niaga = car.cls === 'T';
+    if (niaga) {
+      const src = cabGeo.index ? cabGeo.toNonIndexed() : cabGeo, q = src.attributes.position.array, A = [], K = [], batas = top + sh.cabH * 0.9;
+      for (let i = 0; i < q.length; i += 9) { const t = Math.min(q[i + 1], q[i + 4], q[i + 7]) > batas ? A : K; for (let j = 0; j < 9; j++) t.push(q[i + j]); }
+      const buat = (P) => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(P.length / 3 * 2), 2)); g.computeVertexNormals(); return g; };
+      const sx = (k) => (cw / 2) * (1 - 0.24 * k) + 0.012, P = [];
+      const pita = (z0, z1, k0, k1) => [-1, 1].forEach((sd) => { const a = [sd * sx(k0), top + sh.cabH * k0, z0], b = [sd * sx(k0), top + sh.cabH * k0, z1], c2 = [sd * sx(k1), top + sh.cabH * k1, z1], e = [sd * sx(k1), top + sh.cabH * k1, z0]; P.push(...(sd > 0 ? [a, e, b, b, e, c2] : [a, b, e, b, c2, e]).flat()); });
+      const zb = zr + sh.rs + 0.02, za = zf - sh.ws - 0.06, n = car.id === 'bus' ? 6 : 3;
+      pita(zb, za, 0.86, 1); // lis atas jendela
+      for (let i = 0; i <= n; i++) { const z = zb + (za - 0.09 - zb) * i / n; pita(z, z + (i === 0 ? 0.2 : 0.09), 0, 0.88); }
+      if (car.id === 'van') pita(zb, zb + (za - zb) * 0.34, 0, 0.88); // panel bagasi
+      body.add(new THREE.Mesh(buat(K), glass)); const at = new THREE.Mesh(buat(A.concat(P)), paint); at.castShadow = true; body.add(at);
+      cabGeo.dispose();
+    } else body.add(new THREE.Mesh(cabGeo, glass));
     // list krom di bawah kaca samping
     if (!opts.lite) {
       [-1, 1].forEach((sd) => {
@@ -505,21 +521,21 @@ const CarFactory = {
     // --- lampu depan LED tipis + bar DRL penuh, lampu belakang bar LED penuh
     const heads = [];
     [-1, 1].forEach((sd) => {
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(Wd * 0.24, Math.max(0.05, Hb * 0.08), 0.05), S.head);
-      hl.position.set(sd * Wd * 0.31, c + Hb * 0.5, nz + 0.11);
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(Wd * 0.2, Math.max(0.05, Hb * 0.12), 0.05), S.head);
+      hl.position.set(sd * Wd * 0.29, c + Hb * 0.5, nz + 0.11);
       hl.rotation.y = -sd * 0.18;
       body.add(hl); heads.push(hl);
     });
-    const drl = new THREE.Mesh(new THREE.BoxGeometry(Wd * 0.8, 0.025, 0.04), S.head);
+    const drl = new THREE.Mesh(new THREE.BoxGeometry(Wd * 0.7, 0.025, 0.04), S.head);
     drl.position.set(0, c + Hb * 0.43, nz + 0.13);
     body.add(drl);
     const tailMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 0.02, 0.05) });
-    const tl = new THREE.Mesh(new THREE.BoxGeometry(Wd * 0.92, Math.max(0.045, Hb * 0.07), 0.05), tailMat);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(Wd * 0.76, Math.max(0.045, Hb * 0.07), 0.05), tailMat);
     tl.position.set(0, c + Hb * 0.7, tz - 0.12);
     body.add(tl);
     [-1, 1].forEach((sd) => {
-      const tc = new THREE.Mesh(new THREE.BoxGeometry(Wd * 0.2, Math.max(0.08, Hb * 0.14), 0.05), tailMat);
-      tc.position.set(sd * Wd * 0.36, c + Hb * 0.64, tz - 0.12);
+      const tc = new THREE.Mesh(new THREE.BoxGeometry(Wd * 0.13, Math.max(0.08, Hb * 0.2), 0.05), tailMat);
+      tc.position.set(sd * Wd * 0.315, c + Hb * 0.64, tz - 0.12);
       body.add(tc);
     });
     // intake bawah, splitter, diffuser, cladding samping hitam
@@ -541,7 +557,7 @@ const CarFactory = {
     const exhausts = [];
     [-1, 1].forEach((sd) => {
       const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.2, 12).rotateX(Math.PI / 2), S.chrome);
-      ex.position.set(sd * Wd * 0.3, c + 0.12, tz - 0.12);
+      ex.position.set(sd * Wd * 0.3, c + 0.12, tz - 0.07);
       body.add(ex); exhausts.push(ex);
     });
     // lengkungan roda: rongga gelap + flare bodi

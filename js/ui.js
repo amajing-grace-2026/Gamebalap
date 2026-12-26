@@ -155,6 +155,7 @@ const UI = {
   isOpen(id) { return this.$(id).classList.contains('show'); },
   anyOverlay() { return OVERLAYS.some((o) => this.isOpen(o)); },
   openOverlay(id) {
+    this._keJeda = /^(settings|help|leader)$/.test(id) && (this.isOpen('pause') || (this._keJeda && this.isOpen(id))); // dibuka dari menu jeda → ditutup kembali ke menu jeda
     OVERLAYS.forEach((o) => { if (o !== id) this.hide(o); });
     this.show(id);
     this.g.paused = true;
@@ -162,6 +163,7 @@ const UI = {
   },
   closeOverlay(id) {
     this.hide(id);
+    if (this._keJeda && !this.anyOverlay() && (this.g.state === 'roam' || this.g.state === 'race')) { this._keJeda = false; this.openPause(); return; }
     if (!this.anyOverlay()) this.g.paused = false;
     AudioSys.click();
   },
@@ -202,6 +204,7 @@ const UI = {
     try {
       if (this.authTab === 'register') await DB.register(u, p); else await DB.login(u, p);
       this.authMsg('Berhasil!', 'ok');
+      this.$('au-pass').value = this.$('au-pass2').value = ''; // jangan tertinggal di layar untuk orang berikutnya
       this.g.onLogin();
     } catch (e) {
       this.authMsg(e.message || String(e), 'err');
