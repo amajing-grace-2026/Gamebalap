@@ -24,14 +24,14 @@ const MalangWorld = {
     Nyata.Langsep.prep(this); yield; // Jl. Raya Langsep
     Nyata.Ijen.prep(this); yield; // bulevar Jl. Besar Ijen
     Nyata.Balapan.prep(this); yield; // Simpang Balapan
-    Nyata.Kawi.prep(this); yield; Nyata.KawiT.prep(this); yield; Nyata.Hakim.prep(this); yield; Nyata.Merdeka.prep(this); yield; // Jl. Kawi, Jl. Arif Rahman Hakim, Jl. Merdeka
+    Nyata.Kawi.prep(this); yield; Nyata.KawiT.prep(this); yield; Nyata.Hakim.prep(this); yield; Nyata.Merdeka.prep(this); yield; Nyata.Kayutangan.prep(this); yield; // Jl. Kawi, Jl. Arif Rahman Hakim, Jl. Merdeka, Jl. Basuki Rahmat
     this._prepTerrain(); yield;
     this._prepRoads(); yield;
     this._customIjen(); yield;
     if (Nyata.Cyber.on) {
       this.clears = (this.clears || []).concat(Nyata.Cyber.clears);
       let B = this.extraBoxes || [];
-      for (const k of ['Cyber', 'Dieng', 'Langsep', 'Ijen', 'Balapan', 'Kawi', 'KawiT', 'Hakim', 'Merdeka']) { B = B.concat(Nyata[k].boxes()); yield; }
+      for (const k of ['Cyber', 'Dieng', 'Langsep', 'Ijen', 'Balapan', 'Kawi', 'KawiT', 'Hakim', 'Merdeka', 'Kayutangan']) { B = B.concat(Nyata[k].boxes()); yield; }
       this.extraBoxes = B;
     }
     this._prepAlun(); yield;
@@ -853,7 +853,7 @@ const MalangWorld = {
     Nyata.Cyber.build(this, scene, dark, shadows, night); yield;
     Nyata.Dieng.build(this, scene, dark, shadows, night, tint); yield;
     Nyata.Langsep.build(this, scene, dark, shadows, night, tint); yield;
-    Nyata.Ijen.build(this, scene, dark, shadows, night, tint); yield; Nyata.Balapan.build(this, scene, dark, shadows, night, tint); yield; Nyata.Kawi.build(this, scene, dark, shadows, night, tint); yield; Nyata.KawiT.build(this, scene, dark, shadows, night, tint); yield; Nyata.Hakim.build(this, scene, dark, shadows, night, tint); yield; Nyata.Merdeka.build(this, scene, dark, shadows, night, tint); yield;
+    Nyata.Ijen.build(this, scene, dark, shadows, night, tint); yield; Nyata.Balapan.build(this, scene, dark, shadows, night, tint); yield; Nyata.Kawi.build(this, scene, dark, shadows, night, tint); yield; Nyata.KawiT.build(this, scene, dark, shadows, night, tint); yield; Nyata.Hakim.build(this, scene, dark, shadows, night, tint); yield; Nyata.Merdeka.build(this, scene, dark, shadows, night, tint); yield; Nyata.Kayutangan.build(this, scene, dark, shadows, night, tint); yield;
 
     yield;
     // ---- landmark (sementara kotak + papan nama; detail menyusul dari foto)
