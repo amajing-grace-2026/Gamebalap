@@ -18,8 +18,9 @@ const Nyata = {
     return Promise.all(names.map((n) => new Promise((ok) => {
       const im = new Image();
       im.onload = () => { this.img[n] = im; this._telat(n); ok(); };
-      im.onerror = () => { console.warn('Tekstur gagal dimuat', n); ok(); };
-      im.src = 'textures/' + n + (awal && n === 'asphalt' ? '-awal' : '') + '.webp';
+      const url = 'textures/' + n + (awal && n === 'asphalt' ? '-awal' : '') + '.webp'; let coba = 1;
+      im.onerror = () => { if (coba++ < 4) setTimeout(() => { im.src = url + '?c=' + coba; }, 300 * coba); else { console.warn('Tekstur gagal dimuat', n); ok(); } };
+      im.src = url;
     })));
   },
   // internet lambat: gambar yang selesai sesudah game mulai menggantikan warna abu-abu sementara

@@ -330,7 +330,7 @@ window.NR_KOTA = [
   'js/traffic.js?v=e60a9bb2',
   'js/rusak.js?v=7824d28c',
   'js/glb.js?v=c1adcfa5',
-  'js/malang-nyata.js?v=142fba0f',
+  'js/malang-nyata.js?v=94fe50c4',
   'js/malang-dieng.js?v=f5dbf1e6',
   'js/malang-langsep.js?v=75dd544a',
   'js/malang-ijen.js?v=cedb24c9',
@@ -347,11 +347,27 @@ window.NR_KOTA = [
   'js/tester.js?v=f08e8e1a',
 ];
 // skrip & gambar kota mulai diunduh begitu berkas layar awal selesai (dipanggil onload three.min.js), tidak menunggu layar awal jadi
+// Server kadang menolak sesaat (503): tiap berkas dicoba sampai 4 kali. NR_ADA[url] = janji berisi alamat yang berhasil.
+window.NR_ADA = {};
+window.NR_AMBIL = function (u, as, n) {
+  n = n || 1;
+  return new Promise(function (ok) {
+    var l = document.createElement('link'), a = n > 1 ? u + (u.indexOf('?') < 0 ? '?' : '&') + 'c=' + n : u; l.rel = 'preload'; l.as = as; l.href = a; l.fetchPriority = 'low';
+    l.onload = function () { ok(a); };
+    l.onerror = function () { l.remove(); if (n >= 4) ok(u); else setTimeout(function () { NR_AMBIL(u, as, n + 1).then(ok); }, 350 * n); };
+    document.head.appendChild(l);
+  });
+};
+// berkas layar awal gagal → halaman dimuat ulang sendiri, paling banyak dua kali
+addEventListener('error', function (e) {
+  var t = e.target; if (!t || t.tagName !== 'SCRIPT' || !t.defer || window.NR_ULANG) return;
+  try { var n = +sessionStorage.getItem('nr_ulang') || 0; if (n >= 2) return; sessionStorage.setItem('nr_ulang', n + 1); } catch (x) { return; }
+  window.NR_ULANG = true; setTimeout(function () { location.reload(); }, 700);
+}, true);
 window.NR_UNDUH = function () {
   var t = 'day', a = ['asphalt-awal', 'plaster', 'shutter', 'bark']; try { t = JSON.parse(localStorage.getItem('nr_settings')).time || t; } catch (e) { /* */ }
   if (t === 'day') a.push('langit-siang');
-  function dulu(u, as) { var l = document.createElement('link'); l.rel = 'preload'; l.as = as; l.href = u; l.fetchPriority = 'low'; document.head.appendChild(l); }
-  NR_KOTA.forEach(function (u) { dulu(u, 'script'); }); a.forEach(function (n) { dulu('textures/' + n + '.webp', 'image'); });
+  NR_KOTA.forEach(function (u) { NR_ADA[u] = NR_AMBIL(u, 'script'); }); a.forEach(function (n) { NR_AMBIL('textures/' + n + '.webp', 'image', 4); });
 };
 window.NR_JAUH = 'js/malang-jauh.js?v=a9d5f686';
 </script>
@@ -367,7 +383,7 @@ window.NR_JAUH = 'js/malang-jauh.js?v=a9d5f686';
 <script defer src="js/showroom.js?v=bf36ddb6"></script>
 <script defer src="js/footer.js?v=8da00ccb"></script>
 <script defer src="js/ui.js?v=647b18e8"></script>
-<script defer src="js/main.js?v=7a43f588"></script>
+<script defer src="js/main.js?v=2000ef5f"></script>
 <!-- Amajing Portal: catat waktu main, rekor, koin. Hanya aktif di situs yang punya folder portal. -->
 <script>window.AMJ_GAME='neonrush';if(location.protocol.indexOf('http')===0&&location.pathname.split('/').length>2)(function(d){var s=d.createElement('script');s.async=true;s.src='../5bip-xdq3-ghj1/sdk.js?h='+Math.floor(Date.now()/864e5);d.head.appendChild(s)})(document)</script>
 </body>

@@ -130,18 +130,23 @@ const Game = {
       await this._jeda();
     }
   },
-  _skrip(url) {
+  // berkas dipasang setelah terunduh (dicoba ulang bila server menolak) dan setelah berkas sebelumnya, karena saling bergantung
+  async _skrip(asal, sebelum) {
+    const url = await (window.NR_ADA[asal] || (window.NR_ADA[asal] = window.NR_AMBIL(asal, 'script')));
+    await sebelum;
     return new Promise((ok, no) => { const s = document.createElement('script'); s.src = url; s.async = false; s.onload = ok; s.onerror = () => no(new Error('Gagal memuat ' + url)); document.head.appendChild(s); });
   },
 
   // TAHAP 2: kota disiapkan sambil pemain melihat layar awal
   async siapkanKota() {
+    try { sessionStorage.removeItem('nr_ulang'); } catch (e) { /* */ }
     const q = this.settings.quality, r = this.renderer, K = this.kota;
     const maju = (p, t) => { K.p = p; performance.mark('kota ' + p.toFixed(2)); UI.kota(p, t); return this._jeda(); };
     await maju(0.02, 'Mengunduh peta Malang');
     const L = window.NR_KOTA; let n = 0;
     const awal = ['asphalt-awal', 'plaster', 'shutter', 'bark'].concat(this.settings.time === 'day' ? ['langit-siang'] : []).map((n) => { const im = new Image(); im.src = 'textures/' + n + '.webp'; return im; }); // diunduh bersamaan dengan skripnya
-    await Promise.all(L.map((u) => this._skrip(u).then(() => { n++; maju(0.02 + 0.4 * n / L.length); })));
+    let antre = null;
+    await Promise.all(L.map((u) => (antre = this._skrip(u, antre)).then(() => { n++; maju(0.02 + 0.4 * n / L.length); })));
     const pokok = Nyata.muat(Nyata.penting(), true);
     maju(0.5, 'Membangun Kota Malang');
     await this._cicilan(MalangWorld.pasang()); // hitungan saja: jalan terus sambil gambar pokok masih diunduh
