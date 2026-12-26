@@ -269,6 +269,7 @@ const MalangWorld = {
     }
     this._jauh = J; this._lupaSel();
     for (const [k, L] of P) { this._isiPetak.forEach((f) => f(L, k)); yield; }
+    if (Nyata.Kota.on) yield* Nyata.Kota.lahan(); // sawah, kebun, & pohon di lahan kosong: setelah semua bangunan diketahui
   },
   _kotak(i) { const F = this.bld, o = i * 9; return { id: i, x: F[o], z: F[o + 2], hw: F[o + 3] / 2, hd: F[o + 4] / 2, c: Math.cos(F[o + 6]), s: Math.sin(F[o + 6]) }; },
   // bangunan yang menutupi jalan / area rinci tidak dipakai; diperiksa saat pertama kali dibutuhkan
@@ -831,12 +832,12 @@ const MalangWorld = {
       };
       // atap genteng limasan untuk rumah (≤ 10 m); gedung tinggi tetap beratap datar
       const rumah = (k) => { const b = k * 9, h = F[b + 5]; return D.real ? h <= 8 && F[b + 3] * F[b + 4] < 420 && (!F[b + 8] || h < 5) : h <= 10; };
-      const rg = new THREE.ConeGeometry(Math.SQRT1_2, 1, 4, 1).rotateY(Math.PI / 4).translate(0, 0.5, 0);
+      const rg = Nyata.Kota.atapGeo(); Nyata.Kota.genteng = rumah;
       const TILE = [0xffe4d4, 0xe0c0b0, 0xffd8c0, 0xb8a49a, 0xf0c8b4, 0x9c9ea2].map(lin), gt = Nyata.klon('genteng', 'atap', 20, 3);
       const rm = new THREE.MeshStandardMaterial({ map: gt, roughness: 0.9, flatShading: true, color: new THREE.Color(dark, dark, dark) });
       const atap = (k, m, c) => {
         const b = k * 9, w = F[b + 3], d = F[b + 4], rh = U.clamp(Math.min(w, d) * 0.32, 1.4, 3.6);
-        q.setFromAxisAngle(Y, F[b + 6]); s.set(w * 1.12, rh, d * 1.12); p.set(F[b], F[b + 1] + F[b + 5], F[b + 2]);
+        const lp = d > w; q.setFromAxisAngle(Y, F[b + 6] + (lp ? Math.PI / 2 : 0)); s.set((lp ? d : w) * 1.12, rh, (lp ? w : d) * 1.12); p.set(F[b], F[b + 1] + F[b + 5], F[b + 2]); // nok sejajar sisi panjang
         m.compose(p, q, s); c.copy(TILE[(k * 7 + F[b + 7]) % TILE.length]);
       };
       // dipakai lagi oleh tambahJauh; petak yang sudah jadi dibuka kembali supaya pekerjaan barunya ikut dikerjakan
@@ -946,7 +947,7 @@ const MalangWorld = {
       this._addTile(im, { cast });
     };
     const denah = (C, n) => {
-      const q = Q.polys[n], y0 = q[0] - 3, y1 = q[0] + q[1], pts = [], col = HOUSE[n % 6];
+      const q = Q.polys[n], y0 = q[0] - 3, y1 = q[0] + q[1], pts = [], col = Nyata.Kota.on ? Nyata.Kota.warna(900000 + n) : HOUSE[n % 6];
       for (let i = 3; i < q.length; i += 2) pts.push(new THREE.Vector2(q[i] / 10, q[i + 1] / 10));
       const V = Math.max(1, Math.round((y1 - y0) / 3.4)) / 2;
       pts.forEach((a, i) => {
@@ -958,7 +959,7 @@ const MalangWorld = {
       THREE.ShapeUtils.triangulateShape(pts, []).forEach((f) => f.forEach((i) => C.rp.push(pts[i].x, y1, pts[i].y)));
     };
     { const cells = new Map(), S = this.TILE; Q.polys.forEach((q, n) => { if (q.skip) return; const x = q[3] / 10, z = q[4] / 10, key = Math.floor(x / S) + ',' + Math.floor(z / S); let L = cells.get(key); if (!L) cells.set(key, (L = { x, z, n: [] })); L.n.push(n); });
-      cells.forEach((L) => this._petak(L.x, L.z).jobs.push(() => { const C = { p: [], u: [], c: [], rp: [] }; L.n.forEach((n) => denah(C, n)); put(C.p, pm, C.u, C.c, shadows); put(C.rp, rm, null, null, false); })); }
+      cells.forEach((L) => this._petak(L.x, L.z).jobs.push(() => { const C = { p: [], u: [], c: [], rp: [] }; L.n.forEach((n) => denah(C, n)); put(C.p, pm, C.u, C.c, shadows); put(C.rp, rm, null, null, false); }, () => Nyata.Kota.on && Nyata.Kota.petakDenah(L.n))); }
     // ---- sungai & rel kereta: pita mengikuti tanah (di bawah aspal saat menyeberang jalan)
     const ribbon = (list, mat, lift) => { const pos = []; list.forEach(([w, a]) => {
       const n = a.length / 2, at = (i) => {
