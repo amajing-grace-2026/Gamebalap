@@ -523,3 +523,45 @@ body.kb .nav { outline: 3px solid var(--cyan) !important; outline-offset: 2px; b
 body.kb .item.nav, body.kb .ev-item.nav { outline-offset: -2px; background: rgba(0, 229, 255, 0.12); }
 .stat b.naik { color: var(--lime); }
 .stat b.turun { color: #ff6a5a; }
+
+/* ---------- kemudi satu sentuhan (js/satu-jari.js) ---------- */
+#jari { position: absolute; left: 0; top: 0; width: 0; height: 0; opacity: 0; transition: opacity 0.12s; will-change: transform; }
+#jari.on { opacity: 1; }
+#jari u { position: absolute; left: -62px; top: -62px; width: 124px; height: 124px; box-sizing: border-box; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.35); background: rgba(10, 6, 24, 0.22); }
+#jari u::before, #jari u::after { position: absolute; left: 0; right: 0; text-align: center; font: 700 13px/1 sans-serif; color: rgba(255, 255, 255, 0.75); text-decoration: none; }
+#jari u::before { content: '▲'; top: 6px; } #jari u::after { content: '▼'; bottom: 6px; }
+#jari i { position: absolute; left: -25px; top: -25px; width: 50px; height: 50px; box-sizing: border-box; border-radius: 50%; background: rgba(255, 255, 255, 0.35); border: 2px solid rgba(255, 255, 255, 0.8); will-change: transform; }
+#jari[data-w=gas] i { background: rgba(0, 229, 160, 0.6); } #jari[data-w=rem] i { background: rgba(255, 60, 80, 0.65); }
+#jari-tip { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 270px; padding: 12px 14px; text-align: center; background: rgba(10, 6, 24, 0.82); border: 1px solid var(--cyan); border-radius: 14px; }
+#jari-tip span { display: grid; grid-template-columns: 1fr 34px 1fr; align-items: center; gap: 5px; margin-bottom: 8px; }
+#jari-tip em { font: 700 12px 'Orbitron', sans-serif; color: var(--cyan); } #jari-tip em:first-child, #jari-tip em:last-child { grid-column: 1 / -1; }
+#jari-tip i { width: 30px; height: 30px; margin: auto; border-radius: 50%; background: rgba(255, 255, 255, 0.4); border: 2px solid #fff; animation: jariTip 2.4s ease-in-out infinite; }
+#jari-tip b { display: block; font-size: 17px; color: #fff; } #jari-tip small { font-size: 13px; color: #cfd3ea; }
+@keyframes jariTip { 0%, 100% { transform: none; } 25% { transform: translateY(-9px); } 50% { transform: translate(9px, -6px); } 75% { transform: translateY(9px); } }
+#touch.satu .t-left, #touch.satu .t-gas, #touch.satu .t-brake { display: none; }
+#touch.satu .t-right { display: flex; flex-direction: row-reverse; align-items: flex-end; gap: 12px; }
+#touch.satu .t-right button { border-radius: 50%; }
+#touch.satu .t-nos { width: 88px; height: 88px; font-size: 17px; background: rgba(0, 140, 255, 0.4); }
+#touch.satu .t-hb { width: 76px; height: 76px; font-size: 11px; background: rgba(255, 176, 0, 0.3); }
+#touch.satu button.on { background: rgba(255, 43, 214, 0.6); }
+#touch.satu:not(.kiri) .t-act { left: auto; right: calc(286px + var(--sa-r)); bottom: calc(120px + var(--sa-b)); }
+#touch.satu.kiri .t-right { right: auto; left: calc(14px + var(--sa-l)); bottom: calc(18px + var(--sa-b)); flex-direction: row; }
+#touch.satu.kiri .t-act { bottom: calc(120px + var(--sa-b)); }
+#touch.satu.kiri .t-util { bottom: calc(188px + var(--sa-b)); }
+@media (max-width: 820px) {
+  #touch.satu:not(.kiri) .t-act { right: 30px; bottom: 290px; }
+}
+@media (max-height: 500px), (pointer: coarse) and (max-width: 1000px) {
+  #touch.satu .t-right, #touch.satu.kiri .t-right { bottom: calc(14px + var(--sa-b)); }
+  #touch.satu:not(.kiri) .t-act { right: calc(30px + var(--sa-r)); bottom: calc(114px + var(--sa-b)); }
+  #touch.satu.kiri .t-act { left: calc(30px + var(--sa-l)); bottom: calc(114px + var(--sa-b)); }
+  #touch.satu .t-util { bottom: auto; }
+  #jari-tip { top: 56%; }
+}
+@media (orientation: portrait) and (pointer: coarse) and (max-width: 1000px) {
+  #touch.satu .t-right, #touch.satu.kiri .t-right { flex-direction: column-reverse; align-items: center; }
+  #touch.satu:not(.kiri) .t-act { bottom: calc(202px + var(--sa-b)); }
+  #touch.satu.kiri .t-act { bottom: calc(202px + var(--sa-b)); }
+  .satu-jari #speedo { bottom: calc(10px + var(--sa-b)); }
+  .satu-jari #prompt { bottom: calc(270px + var(--sa-b)); }
+}

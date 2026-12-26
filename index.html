@@ -7,7 +7,7 @@
 <meta name="description" content="Game balap jalanan malam di browser: free roam, tuning, drift, drag, sirkuit dan sprint.">
 <link rel="preload" as="image" href="icons/sampul.webp" media="(min-aspect-ratio: 1/1)" fetchpriority="high">
 <link rel="preload" as="image" href="icons/sampul-hp.webp" media="(max-aspect-ratio: 1/1)" fetchpriority="high">
-<link rel="stylesheet" href="css/style.css?v=f9214d93">
+<link rel="stylesheet" href="css/style.css?v=fad1b7cb">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#07050f">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -113,6 +113,8 @@ addEventListener('click', function (e) { var b = e.target.closest && e.target.cl
   <div id="wrongway" class="hidden">⚠ ARAH SALAH!</div>
   <div id="prompt" class="hidden"></div>
   <div id="fps" class="hidden"></div>
+  <div id="jari"><u></u><i></i></div>
+  <div id="jari-tip" class="hidden"><span><em>▲ GAS</em><em>◀ BELOK</em><i></i><em>BELOK ▶</em><em>▼ REM / MUNDUR</em></span><b></b><small></small></div>
   <button id="btn-menu" class="btn round small" title="Menu (Esc)">☰</button>
 </div>
 
@@ -261,6 +263,8 @@ addEventListener('click', function (e) { var b = e.target.closest && e.target.cl
       <select id="set-time"><option value="dusk">Senja (realistis)</option><option value="day">Siang</option><option value="night">Malam (neon)</option></select></div>
     <div class="set-row"><span>Transmisi</span>
       <select id="set-trans"><option value="auto">Otomatis</option><option value="manual">Manual (E/Q)</option></select></div>
+    <div class="set-row"><span>Kontrol Sentuh (HP)</span>
+      <select id="set-sentuh"><option value="satu">Satu jari, NOS di kanan</option><option value="satu-kiri">Satu jari, NOS di kiri</option><option value="tombol">Tombol panah &amp; pedal</option></select></div>
     <div class="set-row"><span>Kamera</span>
       <select id="set-cam"><option value="0">Belakang dekat</option><option value="1">Belakang jauh</option><option value="2">Kap mesin</option></select></div>
     <div class="set-row"><span>Lalu lintas di kota</span><input type="checkbox" id="set-traffic"></div>
@@ -286,6 +290,8 @@ addEventListener('click', function (e) { var b = e.target.closest && e.target.cl
       <tr><td><kbd>M</kbd></td><td>Peta & daftar event</td></tr>
       <tr><td><kbd>T</kbd></td><td>Lagu berikutnya</td></tr>
       <tr><td><kbd>Esc</kbd>/<kbd>P</kbd></td><td>Menu jeda</td></tr>
+      <tr><td>Sentuh (HP)</td><td>Tahan layar, lalu geser: atas gas · bawah rem/mundur · samping belok. NOS &amp; rem tangan ada tombolnya</td></tr>
+      <tr><td>Mouse</td><td>Tahan klik kiri, lalu geser seperti di HP · klik kanan NOS · klik tengah rem tangan</td></tr>
       <tr><td>Di menu</td><td>Panah pindah pilihan · Enter pilih · Tab ganti bagian · Esc kembali</td></tr>
     </table>
     <p class="small muted">Gamepad (Xbox/PS) juga didukung: RT gas, LT rem, A nitro, X rem tangan, RB/LB ganti gigi, Y kamera, Start menu. Di menu: D-pad pindah, A pilih, B kembali.</p>
@@ -380,9 +386,10 @@ window.NR_JAUH = 'js/malang-jauh.js?v=a9d5f686';
 <script defer src="js/aksesori.js?v=1dd8f04f"></script>
 <script defer src="js/showroom.js?v=ea78d276"></script>
 <script defer src="js/footer.js?v=8da00ccb"></script>
-<script defer src="js/ui.js?v=244c47e3"></script>
+<script defer src="js/ui.js?v=eb33868b"></script>
 <script defer src="js/tombol.js?v=2a75966d"></script>
-<script defer src="js/main.js?v=4c81a515"></script>
+<script defer src="js/satu-jari.js?v=a3b2584c"></script>
+<script defer src="js/main.js?v=9dce5e42"></script>
 <!-- Amajing Portal: catat waktu main, rekor, koin. Hanya aktif di situs yang punya folder portal. -->
 <script>window.AMJ_GAME='neonrush';if(location.protocol.indexOf('http')===0&&location.pathname.split('/').length>2)(function(d){var s=d.createElement('script');s.async=true;s.src='../5bip-xdq3-ghj1/sdk.js?h='+Math.floor(Date.now()/864e5);d.head.appendChild(s)})(document)</script>
 </body>

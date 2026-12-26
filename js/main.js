@@ -10,15 +10,18 @@ const Input = {
     addEventListener('keydown', (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       // pakai keyboard → sembunyikan tombol sentuh (laptop layar sentuh)
-      if (UI.isTouch) { UI.isTouch = false; document.getElementById('touch').classList.add('hidden'); }
+      if (UI.isTouch) { UI.isTouch = false; document.getElementById('touch').classList.add('hidden'); SatuJari.tata(); }
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
+      SatuJari.tutup();
       if (!this.keys[e.code]) game.onKey(e.code);
       this.keys[e.code] = true;
     });
     addEventListener('keyup', (e) => { this.keys[e.code] = false; });
-    addEventListener('blur', () => { this.keys = {}; });
+    addEventListener('blur', () => { this.keys = {}; this.lepasSentuh(); });
     this._padPrev = {};
   },
+  // semua tombol layar dianggap terangkat (tombol yang disembunyikan saat ditekan tidak pernah mengirim 'angkat')
+  lepasSentuh() { this.touch = {}; document.querySelectorAll('#touch button.on').forEach((b) => b.classList.remove('on')); },
   pollPad(game) {
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
     let p = null;
@@ -36,13 +39,17 @@ const Input = {
     });
   },
   read(dt) {
-    const k = this.keys, t = this.touch, p = this.pad;
+    const k = this.keys, t = this.touch, p = this.pad, j = SatuJari;
     let thr = (k.KeyW || k.ArrowUp || t.gas) ? 1 : 0;
     let brk = (k.KeyS || k.ArrowDown || t.brake) ? 1 : 0;
     let target = ((k.KeyD || k.ArrowRight || t.right) ? 1 : 0) - ((k.KeyA || k.ArrowLeft || t.left) ? 1 : 0);
     let hb = (k.Space || t.hand) ? 1 : 0;
     let nos = !!(k.ShiftLeft || k.ShiftRight || k.KeyN || t.nitro);
     let analog = false;
+    if (j.nos) nos = true;
+    if (j.hb) hb = 1;
+    const jari = j.id !== null && target === 0;
+    if (j.id !== null) { thr = Math.max(thr, j.gas); brk = Math.max(brk, j.rem); if (jari) target = j.belok; }
     if (p) {
       const ax = p.axes[0] || 0;
       if (Math.abs(ax) > 0.12) { target = ax; analog = true; }
@@ -54,7 +61,7 @@ const Input = {
     }
     if (analog) this.steer = target;
     else {
-      const rate = target === 0 ? 7 : (Math.sign(target) !== Math.sign(this.steer) ? 9 : 4.5);
+      const rate = jari ? 9 : target === 0 ? 7 : (Math.sign(target) !== Math.sign(this.steer) ? 9 : 4.5);
       this.steer += U.clamp(target - this.steer, -rate * dt, rate * dt);
     }
     return { throttle: thr, brake: brk, steer: this.steer, handbrake: hb, nitro: nos };
@@ -64,7 +71,7 @@ const Input = {
 const Game = {
   state: 'boot',
   paused: false,
-  settings: { music: 0.6, sfx: 0.8, quality: 'medium', trans: 'auto', cam: 0, traffic: true, fps: false, time: 'day' },
+  settings: { music: 0.6, sfx: 0.8, quality: 'medium', trans: 'auto', cam: 0, traffic: true, fps: false, time: 'day', sentuh: 'satu' },
   markers: [],
   gps: null,
   fps: 60,
@@ -100,6 +107,7 @@ const Game = {
     Showroom.init(r);
     this.resize(); // PMREM mengubah viewport renderer → setel ulang
     Input.init(this);
+    SatuJari.init();
     Showroom.setCar(DATA.defaultCarEntry());
     this.kota = { siap: false, p: 0 };
     this.state = 'auth';

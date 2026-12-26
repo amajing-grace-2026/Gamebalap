@@ -74,6 +74,9 @@ const UI = {
     sv.onchange = () => { S.view = +sv.value; this.g.saveSettings(); if (MalangWorld.active && MalangWorld.tiled) MalangWorld.setView(S.view); };
     sq.onchange = () => { S.quality = sq.value; this.g.saveSettings(); if (confirm('Muat ulang sekarang agar kualitas grafis berubah? (Progres sudah tersimpan)')) location.reload(); };
     st.onchange = () => { S.trans = st.value; this.g.applySettings(); };
+    const sj = this.$('set-sentuh');
+    sj.value = S.sentuh; if (!sj.value) sj.value = S.sentuh = 'satu';
+    sj.onchange = () => { S.sentuh = sj.value; this.g.saveSettings(); Input.lepasSentuh(); SatuJari.tata(); };
     sc.onchange = () => { S.cam = +sc.value; this.g.applySettings(); };
     stf.onchange = () => { S.traffic = stf.checked; this.g.applySettings(); this.g.setTraffic(); };
     sfps.onchange = () => { S.fps = sfps.checked; this.g.applySettings(); };
@@ -225,6 +228,7 @@ const UI = {
   hudMode(mode) {
     this.$('hud').classList.toggle('hidden', mode === 'none');
     this.$('touch').classList.toggle('hidden', mode === 'none' || !this.isTouch);
+    Input.lepasSentuh(); if (mode === 'none') SatuJari.reset(); else SatuJari.petunjuk();
     this._spFont = 0; // ukur ulang dial speedo setelah HUD tampil
     this.el['hud-roam'].classList.toggle('hidden', mode !== 'roam');
     this.el['hud-race'].classList.toggle('hidden', mode !== 'race');
@@ -553,7 +557,7 @@ const UI = {
         ? '<p class="small muted">Drag memakai transmisi MANUAL: tekan tombol <kbd>E</kbd> di layar untuk naik gigi. Oper saat lampu hijau!</p>'
         : '<p class="small muted">Drag memakai transmisi MANUAL: <kbd>E</kbd> naik gigi, <kbd>Q</kbd> turun gigi. Oper saat lampu hijau!</p>') : ''}
       ${ev.type === 'drift' ? (this.isTouch
-        ? '<p class="small muted">Tahan <kbd>REM TANGAN</kbd> sambil <kbd>GAS</kbd> dan setir untuk drift. Drift panjang = pengali skor. Menabrak = skor rantai hangus.</p>'
+        ? '<p class="small muted">Tahan <kbd>REM TANGAN</kbd> sambil gas dan belok untuk drift. Drift panjang = pengali skor. Menabrak = skor rantai hangus.</p>'
         : '<p class="small muted">Gunakan rem tangan (<kbd>Spasi</kbd>) dan gas untuk drift. Drift panjang = pengali skor. Menabrak = skor rantai hangus.</p>') : ''}
       ${locked ? `<p class="lock">🔒 Butuh ${ev.req} REP (kamu: ${d.rep})</p>` : ''}
       <div class="ev-actions">
