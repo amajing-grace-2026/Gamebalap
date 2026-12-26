@@ -85,7 +85,7 @@ Nyata.KawiT = Object.assign(Object.create(Nyata.Kawi), {
     this.PAGAR = [[1, 84, 138, 'gereja'], [-1, 4, 50, 'smp'], [-1, 99, 137, 'mural'], [-1, 140, 167, 'hijau']].filter(([sd, a, b]) => this.side[sd].some(([p, q]) => a >= p - 1 && b <= q + 1));
     this.PAGAR.forEach(([sd, a, b]) => { for (let q = a; q < b - 0.1; q += 12) { const e = Math.min(b, q + 12); box(sd, (q + e) / 2, (q - e) / 2, (e - q) / 2, 9.9, 10.3); } });
     this.CARS = [[1, 34, 17, 1, 0], [1, 38, 16.6, 1, 1], [1, 47, 17, 1, 0], [1, 51, 16.8, 1, 1], [1, 158, 13.2, 1, 0], [1, 162, 13, 1, 1], [1, 175, 13.2, 1, 1], [1, 179, 13, 1, 0], [1, 222, 15.8, 1, 1], [1, 226, 15.6, 1, 0], [1, 235, 15.7, 1, 0], [1, 330, 8.1, 0, 1], [1, 357, 8.1, 0, 0], [-1, 300, 8.1, 0, 1], [-1, 330, 8.1, 0, 0], [-1, 350, 8.1, 0, 1], [-1, 374, 8.1, 0, 0], [-1, 334, 11.4, 1, 1]].map((c, i) => [...c, i * 5 % 9]);
-    this.CARS = this.CARS.filter(([sd, q, o]) => { const p = this.fr(sd, q).P(0, o); return !this.other(p[0], p[1], 2.4) && !this.petak.some((k) => k[0] === sd && o < 10 && Math.abs(k[1] - q) < 3.6); }); this.CARS.forEach(([sd, q, o, x]) => (x ? box(sd, q, -0.85, 0.85, o - 2, o + 2) : box(sd, q, -2, 2, o - 0.85, o + 0.85)));
+    this.CARS = this.CARS.filter(([sd, q, o]) => { const p = this.fr(sd, q).P(0, o); return !this.other(p[0], p[1], 2.4) && !this.petak.some((k) => k[0] === sd && o < 10 && Math.abs(k[1] - q) < 3.6); }); 
     return O;
   },
   halamanDalam() { return false; },

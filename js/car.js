@@ -1080,7 +1080,7 @@ class Vehicle {
     const fx = Math.sin(this.h), fz = Math.cos(this.h);
     for (const k of this.circles) {
       const ox = this.x + fx * this.cOff * k, oz = this.z + fz * this.cOff * k;
-      const o = { x: ox, z: oz, vx: this.vx, vz: this.vz, radius: this.cRad, batang: this.isPlayer };
+      const o = { x: ox, z: oz, vx: this.vx, vz: this.vz, radius: this.cRad, batang: this.isPlayer, mobil: true, pemain: this.isPlayer };
       const hit = World.collide(o);
       if (this.isPlayer && hit > 3 && o.nx !== undefined && (!this.bentur || hit > this.bentur.hit)) this.bentur = { hit, x: o.x - o.nx * o.radius, z: o.z - o.nz * o.radius, nx: o.nx, nz: o.nz, benda: o.benda };
       if (hit > 0 || o.x !== ox || o.z !== oz) {

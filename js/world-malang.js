@@ -485,9 +485,10 @@ const MalangWorld = {
       const b = T[i], dx = o.x - b.x, dz = o.z - b.z, R = o.radius + b.r;
       if (b.ok < 0 || b.patah || dx * dx + dz * dz >= R * R) continue;
       if (!b.ok) { b.ok = this._otherRoad(b.x, b.z, null) ? -1 : 1; if (b.ok < 0) continue; }
-      const d = Math.hypot(dx, dz) || 1e-6, h = Roboh.tabrak(b, o, dx / d, dz / d) || World._resolve(o, dx / d, dz / d, R - d);
+      const d = Math.hypot(dx, dz) || 1e-6, h = (!o.ringan && Roboh.tabrak(b, o, dx / d, dz / d)) || World._resolve(o, dx / d, dz / d, R - d);
       if (h > hit) { hit = h; o.benda = b.benda; }
     }
+    if (o.mobil) hit = Math.max(hit, Parkir.tabrak(o));
     const L = this.sel(Math.floor(o.x / this.CELL), Math.floor(o.z / this.CELL));
     if (L) {
       for (let i = 0; i < L.length; i++) {
@@ -1727,7 +1728,7 @@ const MalangTraffic = {
       c.x += c.vx * h; c.z += c.vz * h; c.h += c.w * h;
       const fx = Math.sin(c.h), fz = Math.cos(c.h);
       for (const q of c.circles) {
-        const ox = c.x + fx * c.cOff * q, oz = c.z + fz * c.cOff * q, o = { x: ox, z: oz, vx: c.vx, vz: c.vz, radius: c.cRad, batang: true };
+        const ox = c.x + fx * c.cOff * q, oz = c.z + fz * c.cOff * q, o = { x: ox, z: oz, vx: c.vx, vz: c.vz, radius: c.cRad, batang: true, mobil: true, ringan: c.motor };
         World.collide(o);
         if (o.x !== ox || o.z !== oz) { c.x += o.x - ox; c.z += o.z - oz; c.vx = o.vx; c.vz = o.vz; c.mentok = 0.12; }
       }
@@ -1774,6 +1775,7 @@ const MalangTraffic = {
         };
         obstacles.forEach(check);
         cars.forEach((o) => { if (o !== c) check(o); });
+        if (Parkir.geser.length) target = Parkir.lalin(c, target);
       }
       c.speed += U.clamp(target - c.speed, -14 * dt, 4 * dt);
       c.s += c.speed * dt;

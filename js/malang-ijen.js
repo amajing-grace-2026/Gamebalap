@@ -245,7 +245,7 @@ Nyata.Ijen = {
     W._tiled(scene, g6, mt, B.length, isiB(B), Object.assign({ at: (k) => [B[k][0], B[k][2]] }, oB));
     const HEX = ['#101114', '#e9eaea', '#a4a8ad', '#c9cbcb', '#5c6066', '#7a1a1c', '#2b3a55'];
     ['hatch', 'mpv'].forEach((ty, i) => { const L = this.lots.filter((l) => l.k % 4 === i && l.o0 > OUT + 5.4), G = N.carGeo(ty), put = (k, m) => { const l = L[k], c = (l.a + l.b) / 2, f = this.fr(l.sd, c), p = f.P(this.gate(l) - c, l.o0 - 2.6); q.setFromAxisAngle(Y, f.r - Math.PI / 2); m.compose(v.set(p[0], f.y + 0.1, p[1]), q, one); };
-      W._tiled(scene, G[0], new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, envMap: World.envMap, roughness: 0.28, metalness: 0.2, envMapIntensity: 0.75 }), L.length, (k, m, c) => { put(k, m); c.copy(lin(HEX[(L[k].k * 5) % 7])); }, { color: true, cast: shadows, max: 140 }); W._tiled(scene, G[1], new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, envMap: World.envMap, vertexColors: true, roughness: 0.22, metalness: 0.1, envMapIntensity: 0.7 }), L.length, put, { cast: false, max: 140 }); });
+      W._tiled(scene, G[0], new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, envMap: World.envMap, roughness: 0.28, metalness: 0.2, envMapIntensity: 0.75 }), L.length, (k, m, c) => { put(k, m); c.copy(lin(HEX[(L[k].k * 5) % 7])); }, { color: true, cast: shadows, max: 140, parkir: { jenis: 'mobil', len: N.CARS[ty].len, wid: N.CARS[ty].wid, n: 2 } }); W._tiled(scene, G[1], new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, envMap: World.envMap, vertexColors: true, roughness: 0.22, metalness: 0.1, envMapIntensity: 0.7 }), L.length, put, { cast: false, max: 140, parkir: true }); });
   },
 };
 

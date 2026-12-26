@@ -68,7 +68,7 @@ Object.assign(MalangWorld, {
     const S = this.TILE, m = new THREE.Matrix4(), c = new THREE.Color(), cells = new Map(), e = m.elements;
     for (let k = 0; k < n; k++) {
       let x, z;
-      if (opts.at) { const p = opts.at(k); x = p[0]; z = p[1]; } else { fill(k, m, c); x = e[12]; z = e[14]; }
+      if (opts.at) { const p = opts.at(k); x = p[0]; z = p[1]; } else { fill(k, m, c); x = e[12]; z = e[14]; if (opts.parkir && opts.parkir.jenis) Parkir.daftar(e, opts.parkir); }
       const key = Math.floor(x / S) * 100003 + Math.floor(z / S);
       let L = cells.get(key);
       if (!L) cells.set(key, (L = { x, z, k: [] }));
@@ -95,7 +95,7 @@ Object.assign(MalangWorld, {
     im.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + gR * Math.sqrt(s2));
     im.receiveShadow = !!opts.receive; im.castShadow = !!opts.cast;
     if (opts.depth) im.customDepthMaterial = opts.depth;
-    this._addTile(im, { lantai: opts.lantai, cast: opts.cast, max: opts.max, roboh: opts.roboh, box: { min: { x: x0, z: z0 }, max: { x: x1, z: z1 } } });
+    this._addTile(im, { lantai: opts.lantai, cast: opts.cast, max: opts.max, roboh: opts.roboh, parkir: !!opts.parkir, box: { min: { x: x0, z: z0 }, max: { x: x1, z: z1 } } });
   },
   // mesh sekota yang kecil datanya (jalan utama, trotoar, sungai) → dipotong per petak, tetap di RAM
   _chunk(scene, mesh, order) {
@@ -130,7 +130,7 @@ Object.assign(MalangWorld, {
     const B = o.box || g.boundingBox;
     im.matrixAutoUpdate = false;
     if (this._murah) im.material = Array.isArray(im.material) ? im.material.map(this._murah) : this._murah(im.material);
-    const t = { im, cx: (B.min.x + B.max.x) / 2, cz: (B.min.z + B.max.z) / 2, hx: (B.max.x - B.min.x) / 2, hz: (B.max.z - B.min.z) / 2, cast: !!o.cast, max: o.max, roboh: o.roboh, ground: !!o.ground, lantai: !!o.lantai, on: false, tunggu: false, d: 0 };
+    const t = { im, cx: (B.min.x + B.max.x) / 2, cz: (B.min.z + B.max.z) / 2, hx: (B.max.x - B.min.x) / 2, hz: (B.max.z - B.min.z) / 2, cast: !!o.cast, max: o.max, roboh: o.roboh, parkir: !!o.parkir, ground: !!o.ground, lantai: !!o.lantai, on: false, tunggu: false, d: 0 };
     if (this._sink) this._sink.subs.push(t);
     this.tiled.push(t);
   },

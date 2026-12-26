@@ -83,7 +83,7 @@ Nyata.Langsep = {
     this._rata(MalangWorld, [Nyata.Dieng.J.l5, Nyata.Dieng.J.l6], [-215, -40, 2418, 2660]);
     const O = [], add = (s, z, u0, u1, o0, o1) => { const f = this.fr(s, z), c = f.P((u0 + u1) / 2, (o0 + o1) / 2); O.push({ x: c[0], z: c[1], hw: (o1 - o0) / 2, hd: (u1 - u0) / 2, c: Math.cos(f.r), s: Math.sin(f.r) }); };
     this.B.forEach((b) => add(b.s, b.z, b.u0, b.u1, b.o0, b.o1));
-    this.CARS.forEach(([s, z, o, x]) => (x ? add(s, z, -0.85, 0.85, o - 2, o + 2) : add(s, z, -2, 2, o - 0.85, o + 0.85))); this.GER.forEach(([s, z, o]) => add(s, z, -0.9, 0.9, o - 0.5, o + 0.6));
+    this.GER.forEach(([s, z, o]) => add(s, z, -0.9, 0.9, o - 0.5, o + 0.6));
     add(1, 2440, -0.9, 0.9, 6.9, 7.7); add(1, 2410.4, -0.4, 0.4, 5.2, 6); add(1, 2514.5, -14, 14.5, 8.3, 8.6); add(1, 2553.5, -11.5, 11, 8.7, 9); add(1, 2536, -1.6, 1.4, 8.2, 10.6); add(-1, 2434.5, -8, 3.4, 10, 10.3); add(-1, 2525, -7, 2.5, 10, 10.3); add(-1, 2541.5, -8, 3.6, 10, 10.3);
     return O;
   },
@@ -250,11 +250,11 @@ Nyata.Langsep = {
     const HEX = ['#101114', '#e9eaea', '#a4a8ad', '#c9cbcb', '#5c6066', '#7a1a1c', '#2b3a55', '#6b5d4c', '#dfe0e0'], q = new THREE.Quaternion(), Y = new THREE.Vector3(0, 1, 0), one = new THREE.Vector3(1, 1, 1), v = new THREE.Vector3();
     ['hatch', 'mpv'].forEach((ty, i) => {
       const L = this.CARS.filter((c) => c[4] === i), G = N.carGeo(ty), put = (k, m) => { const [s, z, o, x] = L[k], f = this.fr(s, z), p = f.P(0, o); q.setFromAxisAngle(Y, f.r + (x ? (k % 3 ? Math.PI / 2 : -Math.PI / 2) : s > 0 ? Math.PI : 0)); m.compose(v.set(p[0], W.terrainH(p[0], p[1]) + 0.07, p[1]), q, one); };
-      W._tiled(scene, G[0], new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, envMap: World.envMap, roughness: 0.28, metalness: 0.2, envMapIntensity: 0.75 }), L.length, (k, m, c) => { put(k, m); c.set(HEX[L[k][5]]).convertSRGBToLinear(); }, { color: true, cast: shadows, max: 160 });
-      W._tiled(scene, G[1], new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, envMap: World.envMap, vertexColors: true, roughness: 0.22, metalness: 0.1, envMapIntensity: 0.7 }), L.length, put, { cast: false, max: 160 });
+      W._tiled(scene, G[0], new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, envMap: World.envMap, roughness: 0.28, metalness: 0.2, envMapIntensity: 0.75 }), L.length, (k, m, c) => { put(k, m); c.set(HEX[L[k][5]]).convertSRGBToLinear(); }, { color: true, cast: shadows, max: 160, parkir: { jenis: 'mobil', len: N.CARS[ty].len, wid: N.CARS[ty].wid, n: 2 } });
+      W._tiled(scene, G[1], new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, envMap: World.envMap, vertexColors: true, roughness: 0.22, metalness: 0.1, envMapIntensity: 0.7 }), L.length, put, { cast: false, max: 160, parkir: true });
     });
     const MT = []; [[1, 2383, 13.6, 9], [1, 2399, 13.4, 8], [1, 2459.5, 13.4, 6], [1, 2479, 9.6, 5], [-1, 2488.6, 8.2, 6], [-1, 2464, 9, 4], [1, 2586, 8.6, 5], [-1, 2510.6, 15, 5], [1, 2637, 9, 4]].forEach(([s, z, o, n]) => { for (let k = 0; k < n; k++) MT.push([s, z + k * 0.85, o]); });
-    [0, 1, 2].forEach((g) => { const L = MT.filter((_, i) => i % 3 === g); W._tiled(scene, N.motor(g + 3, true), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.05 }), L.length, (k, m) => { const [s, z, o] = L[k], f = this.fr(s, z), p = f.P(0, o); q.setFromAxisAngle(Y, f.r + Math.PI / 2 + 0.25); m.compose(v.set(p[0], W.terrainH(p[0], p[1]) + 0.07, p[1]), q, one); }, { cast: false, max: 110 }); });
+    [0, 1, 2].forEach((g) => { const L = MT.filter((_, i) => i % 3 === g); W._tiled(scene, N.motor(g + 3, true), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.05 }), L.length, (k, m) => { const [s, z, o] = L[k], f = this.fr(s, z), p = f.P(0, o); q.setFromAxisAngle(Y, f.r + Math.PI / 2 + 0.25); m.compose(v.set(p[0], W.terrainH(p[0], p[1]) + 0.07, p[1]), q, one); }, { cast: false, max: 110, parkir: { jenis: 'motor', len: 1.9, wid: 0.66, n: 1 } }); });
     const B = [], hedge = (s, z0, z1, o, h) => { for (let z = z0; z < z1; z += 0.7) { const p = this.fr(s, z).P(0, o + (R() - 0.5) * 0.3); B.push([p[0], W.terrainH(p[0], p[1]), p[1], h * (0.8 + R() * 0.4)]); } }; hedge(1, 2543, 2559, 9.7, 1.1); hedge(-1, 2534, 2545, 11, 1.3); hedge(-1, 2518, 2526, 11, 1.1); hedge(-1, 2427, 2436, 11.2, 1.2); hedge(1, 2411.5, 2412.8, 7.5, 1); hedge(1, 2501, 2528, 9.6, 1.5); hedge(1, 2630.6, 2632, 10, 1.4);
     const mt = N.leafMat(dark); W._tiled(scene, N.Cyber.bushGeo(low ? 7 : 12), mt, B.length, (k, m, c) => { const b = B[k], h = 0.85 + R() * 0.35; q.setFromAxisAngle(Y, k * 1.9); m.compose(v.set(b[0], b[1], b[2]), q, new THREE.Vector3(b[3], b[3], b[3])); c.setRGB(h * 0.95, h, h * 0.8); }, { color: true, cast: false, max: 150 });
   },
