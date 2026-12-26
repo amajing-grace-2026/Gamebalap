@@ -436,7 +436,7 @@ const UI = {
     if (cv.width !== 620) { cv.width = 620; cv.height = 900; cv.style.width = 'auto'; cv.style.maxWidth = '100%'; cv.style.maxHeight = '74vh'; }
     const CW = cv.width, CH = cv.height;
     // Malang: utara di atas (x = timur, z = selatan); dipangkas ke area jalan utama
-    const mb = MalangWorld.routeBounds();
+    const mb = MalangWorld.routeBounds(this._petaKota), luas = mb === MalangWorld.bounds;
     const minX = mb.x0, maxX = mb.x1, minZ = mb.z0, maxZ = mb.z1;
     const s = Math.min((CW - 30) / (maxX - minX), (CH - 30) / (maxZ - minZ));
     const ox = (CW - (maxX - minX) * s) / 2, oy = (CH - (maxZ - minZ) * s) / 2;
@@ -452,7 +452,11 @@ const UI = {
     c.textAlign = 'left'; c.fillText('KOTA MALANG  ·  U ↑', 14, 22);
     c.font = '11px Rajdhani, Arial'; c.fillStyle = 'rgba(255,255,255,0.4)';
     c.fillText('Peta © OpenStreetMap contributors', 14, CH - 12);
-    c.textAlign = 'center';
+    if (Luar.on) { c.fillStyle = 'rgba(255,255,255,0.12)'; c.fillRect(CW - 142, 8, 132, 26); c.fillStyle = '#fff'; c.font = 'bold 14px Rajdhani, Arial'; c.textAlign = 'center'; c.fillText(luas ? 'Pusat kota' : 'Seluruh kota', CW - 76, 26); }
+    // toko komputer: titik kuning kecil
+    c.fillStyle = '#ffd84a'; Toko.isi.forEach((t) => { const q = T(t.x, t.z); if (q[0] > 4 && q[0] < CW - 4 && q[1] > 4 && q[1] < CH - 4) c.fillRect(q[0] - 1.5, q[1] - 1.5, 3, 3); });
+    if (Toko.isi.length) { c.textAlign = 'right'; c.font = '11px Rajdhani, Arial'; c.fillText('■ toko komputer', CW - 14, CH - 12); }
+    this._bmLuas = luas; c.textAlign = 'center';
     c.setTransform(1, 0, 0, 1, 0, 0);
     const g = this.g;
     // rute GPS
@@ -478,7 +482,7 @@ const UI = {
     });
     // tempat penting (landmark)
     Landmarks.pois.forEach((po) => {
-      const q = T(po.x, po.z);
+      const q = T(po.x, po.z); if (luas) { c.fillStyle = po.color; c.fillRect(q[0] - 4, q[1] - 4, 8, 8); return; }
       c.fillStyle = po.color; c.shadowColor = po.color; c.shadowBlur = 10;
       c.fillRect(q[0] - 9, q[1] - 9, 18, 18);
       c.shadowBlur = 0;
@@ -500,6 +504,7 @@ const UI = {
     const r = this.el.bigmap.getBoundingClientRect();
     const cv = this.el.bigmap;
     const x = (e.clientX - r.left) * (cv.width / r.width), y = (e.clientY - r.top) * (cv.height / r.height);
+    if (Luar.on && x > cv.width - 146 && y < 38) { this._petaKota = !this._bmLuas; this.drawBigMap(); return; }
     let best = null, bd = 20;
     this.g.markers.forEach((m) => {
       const q = this._bmT(m.x, m.z);

@@ -290,7 +290,7 @@ addEventListener('click', function (e) { var b = e.target.closest && e.target.cl
     </table>
     <p class="small muted">Gamepad (Xbox/PS) juga didukung: RT gas, LT rem, A nitro, X rem tangan, RB/LB ganti gigi, Y kamera, Start menu. Di menu: D-pad pindah, A pilih, B kembali.</p>
     <p class="small muted"><b>Tips drag:</b> gas saat hitung mundur agar jarum RPM di zona hijau untuk START SEMPURNA, lalu oper gigi saat lampu shift menyala hijau.</p>
-    <p class="small muted"><b>Peta Kota Malang:</b> jalan, denah bangunan &amp; nama tempat © OpenStreetMap contributors; sebagian denah bangunan © Microsoft Building Footprints (keduanya lisensi ODbL, openstreetmap.org/copyright); ketinggian dari SRTM via Mapzen/AWS Terrain Tiles.</p>
+    <p class="small muted"><b>Peta Kota Malang:</b> jalan, denah bangunan &amp; nama tempat © OpenStreetMap contributors; sebagian denah bangunan © Microsoft Building Footprints (keduanya lisensi ODbL, openstreetmap.org/copyright); ketinggian dari SRTM via Mapzen/AWS Terrain Tiles; nama &amp; letak toko komputer © Overture Maps Foundation (CDLA-Permissive-2.0) dan OpenStreetMap contributors.</p>
     <button class="btn ghost" data-close="help">TUTUP</button>
   </div>
 </div>
@@ -319,7 +319,7 @@ window.NR_KOTA = [
   'js/roboh.js?v=655801af',
   'js/parkir.js?v=0ede6a55',
   'js/glb.js?v=c1adcfa5',
-  'js/malang-nyata.js?v=5789ad38',
+  'js/malang-nyata.js?v=b2946f03',
   'js/malang-dieng.js?v=f5dbf1e6',
   'js/malang-langsep.js?v=57bf6d49',
   'js/malang-ijen.js?v=855a55b3',
@@ -329,15 +329,17 @@ window.NR_KOTA = [
   'js/malang-hakim.js?v=9dfc8863',
   'js/malang-merdeka.js?v=b7aab247',
   'js/malang-kayutangan.js?v=f0db7482',
-  'js/malang-kota.js?v=92e9f30e',
-  'js/world-malang.js?v=c58a5d74',
-  'js/malang-muat.js?v=a9f25880',
+  'js/malang-suhat.js?v=391e94c4',
+  'js/malang-kota.js?v=85036dd1',
+  'js/malang-luar.js?v=318ebe07',
+  'js/world-malang.js?v=a31c31bc',
+  'js/malang-muat.js?v=eb88effa',
   'js/malang-lantai.js?v=28f48f58',
   'js/malang-paket.js?v=4c1bcc0d',
   'js/post.js?v=7e6a09ab',
   'js/race.js?v=cb198885',
   'js/designer.js?v=1bff8182',
-  'js/gps.js?v=74b50c41',
+  'js/gps.js?v=51d75d52',
   'js/tester.js?v=f08e8e1a',
 ];
 // skrip & gambar kota mulai diunduh begitu berkas layar awal selesai (dipanggil onload three.min.js), tidak menunggu layar awal jadi
@@ -363,6 +365,7 @@ window.NR_UNDUH = function () {
   if (t === 'day') a.push('langit-siang');
   NR_KOTA.forEach(function (u) { NR_ADA[u] = NR_AMBIL(u, 'script'); }); a.forEach(function (n) { NR_AMBIL('textures/' + n + '.webp', 'image', 4); });
 };
+window.NR_LUAR = 'js/malang-luar-data.js?v=797d92b9';
 window.NR_JAUH = 'js/malang-jauh.js?v=a9d5f686';
 </script>
 <script defer onload="NR_UNDUH()" src="js/pustaka/three.min.js?v=15ed3c8d"></script>
@@ -371,15 +374,15 @@ window.NR_JAUH = 'js/malang-jauh.js?v=a9d5f686';
 <script defer src="js/data.js?v=7f8fc980"></script>
 <script defer src="js/db.js?v=840357b4"></script>
 <script defer src="js/audio.js?v=98686c7a"></script>
-<script defer src="js/world.js?v=37bc839a"></script>
-<script defer src="js/car.js?v=ddb8acec"></script>
+<script defer src="js/world.js?v=c5412434"></script>
+<script defer src="js/car.js?v=8954cd1d"></script>
 <script defer src="js/mobil-nyata.js?v=fdfee4e0"></script>
 <script defer src="js/aksesori.js?v=a74cf1b4"></script>
 <script defer src="js/showroom.js?v=ea78d276"></script>
 <script defer src="js/footer.js?v=8da00ccb"></script>
-<script defer src="js/ui.js?v=8a2e593f"></script>
+<script defer src="js/ui.js?v=28abb81a"></script>
 <script defer src="js/tombol.js?v=2a75966d"></script>
-<script defer src="js/main.js?v=a835200f"></script>
+<script defer src="js/main.js?v=e9727f4a"></script>
 <!-- Amajing Portal: catat waktu main, rekor, koin. Hanya aktif di situs yang punya folder portal. -->
 <script>window.AMJ_GAME='neonrush';if(location.protocol.indexOf('http')===0&&location.pathname.split('/').length>2)(function(d){var s=d.createElement('script');s.async=true;s.src='../5bip-xdq3-ghj1/sdk.js?h='+Math.floor(Date.now()/864e5);d.head.appendChild(s)})(document)</script>
 </body>

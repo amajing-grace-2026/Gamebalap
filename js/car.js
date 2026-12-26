@@ -999,7 +999,7 @@ class Vehicle {
     if (inp.handbrake) a -= Math.sign(vF) * 2.8;
     // peta Malang: tanjakan/turunan (gravitasi) & hambatan di luar aspal
     if (World.isMalang) {
-      const g = World.probe(this.x, this.z, this.h, this.model.shape.len, this.model.shape.wid);
+      World.asalY = this._asal(); const g = World.probe(this.x, this.z, this.h, this.model.shape.len, this.model.shape.wid); World.asalY = 1e9;
       const ga = 9.81 * g.grade * 0.9;
       // diam tanpa gas di tanjakan landai = tertahan (rem parkir/gesekan)
       if (!(inp.throttle === 0 && Math.abs(vF) < 0.8 && Math.abs(ga) < 3)) a -= ga;
@@ -1075,13 +1075,15 @@ class Vehicle {
   }
 
   // tabrakan dengan kota (2-3 lingkaran sepanjang bodi)
+  // tinggi terakhir mobil ini; setelah berpindah jauh (teleport) dianggap di atas jembatan
+  _asal() { const l = this._ax === undefined || Math.abs(this.x - this._ax) + Math.abs(this.z - this._az) > 25; this._ax = this.x; this._az = this.z; return l || this.gy == null ? 1e9 : this.gy; }
   collideWorld() {
     let maxHit = 0;
     const fx = Math.sin(this.h), fz = Math.cos(this.h);
     for (const k of this.circles) {
       const ox = this.x + fx * this.cOff * k, oz = this.z + fz * this.cOff * k;
       const o = { x: ox, z: oz, vx: this.vx, vz: this.vz, radius: this.cRad, batang: this.isPlayer, mobil: true, pemain: this.isPlayer };
-      const hit = World.collide(o);
+      World.asalY = this._asal(); const hit = World.collide(o); World.asalY = 1e9;
       if (this.isPlayer && hit > 3 && o.nx !== undefined && (!this.bentur || hit > this.bentur.hit)) this.bentur = { hit, x: o.x - o.nx * o.radius, z: o.z - o.nz * o.radius, nx: o.nx, nz: o.nz, benda: o.benda };
       if (hit > 0 || o.x !== ox || o.z !== oz) {
         this.x += o.x - ox; this.z += o.z - oz;
@@ -1101,7 +1103,7 @@ class Vehicle {
   sync(dt = 0) {
     const m = this.mesh;
     if (World.isMalang) {
-      const g = World.probe(this.x, this.z, this.h, this.model.shape.len, this.model.shape.wid);
+      World.asalY = this._asal(); const g = World.probe(this.x, this.z, this.h, this.model.shape.len, this.model.shape.wid); World.asalY = 1e9;
       // suspensi halus: kecepatan vertikal diprediksi dari tanjakan × laju, lalu dikoreksi pelan ke permukaan
       if (this.gy == null || Math.abs(g.y - this.gy) > 3 || dt === 0) { this.gy = g.y; this.gyV = 0; } else {
         const vy = g.grade * (this.vF || 0);

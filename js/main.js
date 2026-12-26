@@ -189,6 +189,9 @@ const Game = {
     await sisa;
     await this._skrip(window.NR_JAUH); // bangunan di luar kawasan awal
     await this._cicilan(MalangWorld.tambahJauh());
+    // sisa Kota Malang sampai batas administratif + toko komputer; gagal diunduh = peta awal tetap bisa dimainkan
+    try { await this._skrip(window.NR_LUAR); await this._cicilan(Luar.pasang()); } catch (e) { console.warn('Kawasan luar belum tersambung', e); }
+    if (Nyata.Kota.on) await this._cicilan(Nyata.Kota.lahan()); // sawah, kebun, & pohon: setelah semua bangunan diketahui
     await CarFactory.loadCustomModels(); // model .glb mobil (besar): paling akhir
     const sw = navigator.serviceWorker && navigator.serviceWorker.controller; // simpan semua yang terpakai untuk kunjungan berikutnya
     if (sw) sw.postMessage({ simpan: performance.getEntriesByType('resource').map((e) => e.name.split('#')[0]).filter((u) => u.startsWith(location.origin)) });
@@ -461,7 +464,7 @@ const Game = {
     this.camera.lookAt(p.x, gy + 1, p.z);
   },
   updateCamera(dt) {
-    const p = this.player, cam = this.camera, cs = this.camState;
+    const p = this.player, cam = this.camera, cs = this.camState; World.asalY = p.gy == null ? 1e9 : p.gy;
     const mode = this.settings.cam;
     const sp = p.speed;
     // arah kamera mengikuti heading (sedikit tertinggal saat drift)
@@ -504,6 +507,7 @@ const Game = {
       const s = (p.nitroOn ? 0.05 : 0.02);
       cam.position.x += U.rand(-s, s); cam.position.y += U.rand(-s, s);
     }
+    World.asalY = 1e9;
   },
 
   // ------------------------------------------------------------ simulasi
@@ -584,7 +588,7 @@ const Game = {
     });
     // nitro isi ulang
     if (!racing) { if (!p.nitroOn) p.nitro = Math.min(p.stats.nitroCap, p.nitro + dt * 0.12); } else if (!p.nitroOn && Race.ev.type !== 'drag') p.nitro = Math.min(p.stats.nitroCap, p.nitro + dt * 0.03);
-    FX.update(dt); Rusak.update(dt, p); Roboh.update(dt, p); Parkir.update(dt, p);
+    World.asalY = p.gy == null ? 1e9 : p.gy; FX.update(dt); Rusak.update(dt, p); Roboh.update(dt, p); World.asalY = 1e9; Parkir.update(dt, p);
     // audio
     AudioSys.updateCar({ rpm: p.rpm, throttle: p.inp.throttle, on: true, skid: (p.slip > 12 && p.speed > 6) ? (p.slip - 12) / 40 : (p.inp.handbrake && p.speed > 5 ? 0.5 : 0), nitro: p.nitroOn, speed: p.speed });
     if (racing && Race.ai.length) {

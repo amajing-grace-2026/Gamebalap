@@ -24,14 +24,14 @@ const MalangWorld = {
     Nyata.Langsep.prep(this); yield; // Jl. Raya Langsep
     Nyata.Ijen.prep(this); yield; // bulevar Jl. Besar Ijen
     Nyata.Balapan.prep(this); yield; // Simpang Balapan
-    Nyata.Kawi.prep(this); yield; Nyata.KawiT.prep(this); yield; Nyata.Hakim.prep(this); yield; Nyata.Merdeka.prep(this); yield; Nyata.Kayutangan.prep(this); yield; // Jl. Kawi, Jl. Arif Rahman Hakim, Jl. Merdeka, Jl. Basuki Rahmat
+    Nyata.Kawi.prep(this); yield; Nyata.KawiT.prep(this); yield; Nyata.Hakim.prep(this); yield; Nyata.Merdeka.prep(this); yield; Nyata.Kayutangan.prep(this); yield; yield* Nyata.Suhat.prep(this); yield; // Jl. Kawi, Jl. Arif Rahman Hakim, Jl. Merdeka, Jl. Basuki Rahmat
     this._prepTerrain(); yield;
     this._prepRoads(); yield;
     this._customIjen(); yield;
     if (Nyata.Cyber.on) {
       this.clears = (this.clears || []).concat(Nyata.Cyber.clears);
       let B = this.extraBoxes || [];
-      for (const k of ['Cyber', 'Dieng', 'Langsep', 'Ijen', 'Balapan', 'Kawi', 'KawiT', 'Hakim', 'Merdeka', 'Kayutangan']) { B = B.concat(Nyata[k].boxes()); yield; }
+      for (const k of ['Cyber', 'Dieng', 'Langsep', 'Ijen', 'Balapan', 'Kawi', 'KawiT', 'Hakim', 'Merdeka', 'Kayutangan', 'Suhat']) { B = B.concat(Nyata[k].boxes()); yield; }
       this.extraBoxes = B;
     }
     this._prepAlun(); yield;
@@ -56,7 +56,7 @@ const MalangWorld = {
       },
       update(dt, t, cam) {
         baseUpdate(dt, t, cam); // pegunungan ikut kamera lewat World.mountFollow
-        self._tileTick(dt, cam);
+        self._tileTick(dt, cam); Nyata.Suhat.alir(dt);
       },
     });
 
@@ -91,11 +91,13 @@ const MalangWorld = {
     const T = this.D.terrain;
     this.T = T;
     this.bounds = { x0: T.x0, z0: T.z0, x1: T.x0 + (T.nx - 1) * T.step, z1: T.z0 + (T.nz - 1) * T.step };
-    if (this._treeY != null) for (let i = this._treeY; i < this.D.trees.length; i++) { const t = this.D.trees[i]; t[1] = this.terrainH(t[0], t[2]) - 0.1; }
+    if (this._treeY != null) for (let i = this._treeY; i < this.D.trees.length; i++) { const t = this.D.trees[i]; if (!t.taman) t[1] = this.terrainH(t[0], t[2]) - 0.1; }
   },
   // interpolasi sama persis dengan segitiga mesh medan (diagonal b–c)
   terrainH(x, z) {
-    const T = this.T, H = T.h;
+    if (Nyata.Suhat.on) { const h = Nyata.Suhat.tanah(x, z); if (h != null) return h; } // lembah sungai di Jembatan Suhat
+    let T = this.T; const luar = this.T2; if (luar && (x < T.x0 || z < T.z0 || x > T.x0 + (T.nx - 1) * T.step || z > T.z0 + (T.nz - 1) * T.step)) T = luar; // di luar peta awal (js/malang-luar.js)
+    const H = T.h;
     const fi = (x - T.x0) / T.step, fj = (z - T.z0) / T.step;
     const i = Math.max(0, Math.min(T.nx - 2, Math.floor(fi))), j = Math.max(0, Math.min(T.nz - 2, Math.floor(fj)));
     const u = U.clamp(fi - i, 0, 1), v = U.clamp(fj - j, 0, 1);
@@ -128,7 +130,7 @@ const MalangWorld = {
       for (let k = 0; k < r.chain.length - 1; k++) {
         const a = P[r.chain[k]], b = P[r.chain[k + 1]];
         add(a[0], a[1], a[2], b[0], b[1], b[2], r.hid ? 0.4 : r.w / 2, r, 0.05); // tinggi seragam: tak ada loncatan antar-ruas
-        if (this._hasWalk(r)) this.segs[this.segs.length - 1].walk = this.SW; else if (r.ijen) this.segs[this.segs.length - 1].walk = 8.8; // tepi rumput & median taman
+        if (this._hasWalk(r)) this.segs[this.segs.length - 1].walk = this.SW; else if (r.ijen) this.segs[this.segs.length - 1].walk = 8.8; else if (r.jbt) this.segs[this.segs.length - 1].walk = 1.9; // tepi rumput & median taman
       }
     });
     D.croads.forEach((r) => {
@@ -153,7 +155,8 @@ const MalangWorld = {
     }
     return false;
   },
-  _cell(x, z) { const C = this.CELL; return this.grid.get(Math.floor(x / C) * 100003 + Math.floor(z / C)); },
+  _cell(x, z) { const C = this.CELL; return this._ruasSel(Math.floor(x / C), Math.floor(z / C)); },
+  _ruasSel(i, j) { if (Luar.on) Luar.bukaBlok(Math.floor(i / 8), Math.floor(j / 8)); return this.grid.get(i * 100003 + j); },
 
   // permukaan: { y, seg } — seg = ruas jalan di bawah titik (null = rumput/tanah)
   surface(x, z) {
@@ -161,10 +164,10 @@ const MalangWorld = {
     const L = this._cell(x, z);
     // Ruas yang benar-benar dilewati titik ini didahulukan; ujung ruas tetangga (t terjepit) hanya dipakai di tikungan yang bolong,
     // supaya tinggi jalan landai mulus dan tidak berundak tiap sambungan ruas.
-    let best = null, by = -1e9, walkY = -1e9, uj = null, uy = -1e9, wu = -1e9;
+    let best = null, by = -1e9, walkY = -1e9, uj = null, uy = -1e9, wu = -1e9; const lembah = World.asalY < Nyata.Suhat.BAWAH;
     if (L) {
       for (let i = 0; i < L.length; i++) {
-        const s = L[i];
+        const s = L[i]; if (lembah && s.road && s.road.jbt) continue; // mobil di bawah jembatan
         const dx = s.bx - s.ax, dz = s.bz - s.az;
         const l2 = dx * dx + dz * dz || 1;
         const t0 = ((x - s.ax) * dx + (z - s.az) * dz) / l2, t = U.clamp(t0, 0, 1), dl = t0 > -0.001 && t0 < 1.001;
@@ -193,7 +196,7 @@ const MalangWorld = {
     const lx = Math.cos(h), lz = -Math.sin(h); // kiri
     // jarak sampel panjang = rata-rata spasial (tanpa jeda waktu), jadi mobil tidak oleng di kecepatan tinggi
     const a = Math.max(2.8, len * 0.5), b = wid * 0.4;
-    const lihat = (px, pz) => { const s = this.surface(px, pz), t = this._lantai(px, pz); return t != null && t > s.y ? { y: t, seg: s.seg } : s; }; // tidak pernah di bawah permukaan yang digambar
+    const lihat = (px, pz) => { const s = this.surface(px, pz), t = this._lantai(px, pz); return t != null && t > s.y && t - s.y < 2.5 ? { y: t, seg: s.seg } : s; }; // tidak pernah di bawah permukaan yang digambar
     const c = lihat(x, z);
     // titik sampel yang jatuh ke rumput/tepi saat mobil masih di aspal diabaikan (tidak menyentak)
     const at = (sx, sz) => { const s = lihat(sx, sz); return c.seg && !s.seg ? null : s.y; };
@@ -217,9 +220,9 @@ const MalangWorld = {
   _prepColliders() {
     const D = this.D, C = this.CELL, B = D.buildings, n = this.nB = B.length;
     this._roundabouts();
-    const nJ = D.real ? D.real.nJauh : 0, F = this.bld = new Float32Array((n + nJ) * 9), kel = [], ed = [], lain = [];
+    const nJ = D.real ? D.real.nJauh : 0, F = this.bld = new Float32Array((n + nJ + (D.real ? Luar.N : 0)) * 9), kel = [], ed = [], lain = [];
     B.forEach((b, i) => { for (let e = 0; e < 9; e++) F[i * 9 + e] = b[e] || 0; });
-    this._keep = new Uint8Array(n + nJ); // 0 = belum diperiksa, 1 = dipakai, 2 = dibuang (menutupi jalan)
+    this._keep = new Uint8Array(n + nJ + (D.real ? Luar.N : 0)); // 0 = belum diperiksa, 1 = dipakai, 2 = dibuang (menutupi jalan)
     D.buildings = null;
     if (D.real) D.real.polys.forEach((q, k) => { if (this._cleared(q[3] / 10, q[4] / 10, 8)) { q.skip = true; return; } for (let i = 3; i < q.length; i += 2) ed.push(k, i); });
     D.landmarks.forEach((l) => l.noBox || lain.push({ x: l.x, z: l.z, hw: l.w / 2, hd: l.d / 2, c: Math.cos(l.rot), s: Math.sin(l.rot) }));
@@ -240,15 +243,16 @@ const MalangWorld = {
     const isi = new Uint32Array(st[nx * nz]), at = st.slice(); tiap((k, i) => { isi[at[k]++] = i; });
     const cache = new Map(), luar = new Map(), kosong = [];
     // bangunan yang dipakai di sel (i, j): nomornya saja
-    this.idB = (i, j) => { const a = i - x0, b = j - z0, L = []; if (a < 0 || b < 0 || a >= nx || b >= nz) return kosong; const k = a * nz + b; for (let e = st[k]; e < st[k + 1]; e++) if (isi[e] < n && this.keepB(isi[e])) L.push(isi[e]); const J = this._jauh && this._jauh.get(i * 100003 + j); if (J) for (const q of J) if (this.keepB(q)) L.push(q); return L; };
+    this.idB = (i, j) => { const a = i - x0, b = j - z0, L = [], dl = a >= 0 && b >= 0 && a < nx && b < nz; if (!dl && !Luar.on) return kosong; if (dl) { const k = a * nz + b; for (let e = st[k]; e < st[k + 1]; e++) if (isi[e] < n && this.keepB(isi[e])) L.push(isi[e]); } if (Luar.on) for (const q of Luar.idSel(i, j)) L.push(q); const J = this._jauh && this._jauh.get(i * 100003 + j); if (J) for (const q of J) if (this.keepB(q)) L.push(q); return L; };
     // semua penghalang di sel = bangunan (selB) + pagar & gerobak dari js/malang-kota.js
     this.sel = (i, j) => { const k = i * 100003 + j; let L = luar.get(k); if (L) return L; if (luar.size > 500) luar.clear(); const b = this.selB(i, j); if (!b) return null; const p = Nyata.Kota.penghalang(i, j); L = p.length ? b.concat(p) : b; luar.set(k, L); return L; };
     this.selB = (i, j) => {
-      const a = i - x0, b = j - z0; if (a < 0 || b < 0 || a >= nx || b >= nz) return null;
-      const k = a * nz + b; let L = cache.get(k); if (L) return L;
+      const a = i - x0, b = j - z0, dl = a >= 0 && b >= 0 && a < nx && b < nz; if (!dl && !Luar.on) return null;
+      const k = i * 100003 + j, k0 = a * nz + b; let L = cache.get(k); if (L) return L;
       if (cache.size > 900) cache.clear();
-      L = []; for (let e = st[k]; e < st[k + 1]; e++) { const q = isi[e]; if (q < n) { if (this.keepB(q)) L.push(this._kotak(q)); } else L.push(q < n + nE ? sisi(q - n) : lain[q - n - nE]); }
+      L = []; if (dl) for (let e = st[k0]; e < st[k0 + 1]; e++) { const q = isi[e]; if (q < n) { if (this.keepB(q)) L.push(this._kotak(q)); } else L.push(q < n + nE ? sisi(q - n) : lain[q - n - nE]); }
       const J = this._jauh && this._jauh.get(i * 100003 + j); if (J) for (const q of J) if (this.keepB(q)) L.push(this._kotak(q)); // bangunan yang datang belakangan
+      if (Luar.on) { for (const q of Luar.idSel(i, j)) L.push(this._kotak(q)); Luar.dinding(i, j, L); }
       cache.set(k, L); return L;
     };
     this._lupaSel = () => { cache.clear(); luar.clear(); };
@@ -269,7 +273,6 @@ const MalangWorld = {
     }
     this._jauh = J; this._lupaSel();
     for (const [k, L] of P) { this._isiPetak.forEach((f) => f(L, k)); yield; }
-    if (Nyata.Kota.on) yield* Nyata.Kota.lahan(); // sawah, kebun, & pohon di lahan kosong: setelah semua bangunan diketahui
   },
   _kotak(i) { const F = this.bld, o = i * 9; return { id: i, x: F[o], z: F[o + 2], hw: F[o + 3] / 2, hd: F[o + 4] / 2, c: Math.cos(F[o + 6]), s: Math.sin(F[o + 6]) }; },
   // bangunan yang menutupi jalan / area rinci tidak dipakai; diperiksa saat pertama kali dibutuhkan
@@ -310,6 +313,7 @@ const MalangWorld = {
   },
   // area yang dikosongkan dari rumah/pohon acak (landmark detail & taman)
   _cleared(x, z, r) {
+    if (Nyata.Suhat.buang(x, z, r)) return true;
     if ((this.clears || []).some((c) => Math.hypot(c.x - x, c.z - z) < c.r + r * 0.5)) return true;
     // area persegi (kerangka lokal alun-alun)
     return (this.clearRects || []).some((q) => {
@@ -456,7 +460,7 @@ const MalangWorld = {
     const C = this.CELL, r = Math.hypot(o.hw, o.hd) + 8;
     for (let i = Math.floor((o.x - r) / C); i <= Math.floor((o.x + r) / C); i++) {
       for (let j = Math.floor((o.z - r) / C); j <= Math.floor((o.z + r) / C); j++) {
-        const L = this.grid.get(i * 100003 + j);
+        const L = this._ruasSel(i, j);
         if (!L) continue;
         for (const s of L) {
           // titik-titik di sepanjang ruas → koordinat lokal kotak
@@ -497,7 +501,7 @@ const MalangWorld = {
     const L = this.sel(Math.floor(o.x / this.CELL), Math.floor(o.z / this.CELL));
     if (L) {
       for (let i = 0; i < L.length; i++) {
-        const b = L[i];
+        const b = L[i]; if (b.tk && (b.tk === 2) !== (World.asalY < Nyata.Suhat.BAWAH)) continue; // pagar jembatan / pilar di bawahnya
         const dx = o.x - b.x, dz = o.z - b.z;
         if (b.r) { // benda bulat
           const d = Math.hypot(dx, dz), p = o.radius + b.r - d;
@@ -553,7 +557,7 @@ const MalangWorld = {
     for (let rad = 1; rad <= 8 && !best; rad++) {
       const C = this.CELL, ci = Math.floor(x / C), cj = Math.floor(z / C);
       for (let i = ci - rad; i <= ci + rad; i++) for (let j = cj - rad; j <= cj + rad; j++) {
-        const L = this.grid.get(i * 100003 + j);
+        const L = this._ruasSel(i, j);
         if (!L) continue;
         for (const s of L) {
           if (s.hw < 0) continue; // taman median
@@ -643,19 +647,20 @@ const MalangWorld = {
       const c1 = lin(0x3f6a2c), c2 = lin(0x5d7a36), c3 = lin(0x7d6d4c), c = new THREE.Color();
       // permukiman (tanah/semen), taman, sawah, hutan, air — dari tata guna lahan OSM
       const GROUND = [[0x8d8a72, 0x76785f], [0x5c6b42, 0x6a774c], [0x7f9446, 0x909c50], [0x3f5c30, 0x4a6634], [0x4a665c, 0x54706a]].map((q) => q.map(lin)), gm = Nyata.ground();
-      const warna = (i, j, k, h) => {
+      const warna = (i, j, k, h, cls) => {
         const n = (Math.sin(i * 1.7 + j * 0.9) + Math.sin(i * 0.31 - j * 0.53) * 1.4) * 0.25 + 0.5;
         c.copy(c1).lerp(c2, n).lerp(c3, U.clamp((h - 70) / 60, 0, 1) * 0.5);
-        if (D.real) { const g0 = GROUND[+D.real.cls[k]] || GROUND[0]; c.copy(g0[0]).lerp(g0[1], n); }
+        if (D.real) { const g0 = GROUND[+cls[k]] || GROUND[0]; c.copy(g0[0]).lerp(g0[1], n); }
         c.multiplyScalar(dark);
       };
-      const petak = (i0, i1, j0, j1) => { // kotak i0..i1-1 × j0..j1-1, + satu baris pinggir supaya arah cahayanya menyambung
+      const petak = this._tanahPetak = (i0, i1, j0, j1, TT = this.T, cls = D.real && D.real.cls, lewat = null) => { // kotak i0..i1-1 × j0..j1-1, + satu baris pinggir supaya arah cahayanya menyambung
         const a0 = Math.max(0, i0 - 1), a1 = Math.min(TT.nx - 1, i1 + 1), b0 = Math.max(0, j0 - 1), b1 = Math.min(TT.nz - 1, j1 + 1), w = a1 - a0 + 1, pos = new Float32Array(w * (b1 - b0 + 1) * 3), col = new Float32Array(pos.length), all = [], idx = [];
         for (let j = b0; j <= b1; j++) for (let i = a0; i <= a1; i++) {
           const k = j * TT.nx + i, h = TT.h[k], o = ((j - b0) * w + i - a0) * 3; pos[o] = TT.x0 + i * TT.step; pos[o + 1] = h; pos[o + 2] = TT.z0 + j * TT.step;
-          warna(i, j, k, h); col[o] = c.r; col[o + 1] = c.g; col[o + 2] = c.b;
-          if (i < a1 && j < b1) { const a = o / 3, q = [a, a + w, a + 1, a + 1, a + w, a + w + 1]; all.push(...q); if (i >= i0 && i < i1 && j >= j0 && j < j1) idx.push(...q); }
+          if (TT.warna) TT.warna(i, j, k, h, cls, warna, c); else warna(i, j, k, h, cls); col[o] = c.r; col[o + 1] = c.g; col[o + 2] = c.b;
+          if (i < a1 && j < b1) { const a = o / 3, q = [a, a + w, a + 1, a + 1, a + w, a + w + 1]; all.push(...q); if (i >= i0 && i < i1 && j >= j0 && j < j1 && !(lewat && lewat(i, j))) idx.push(...q); }
         }
+        if (!idx.length) return;
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
         g.setIndex(all); g.computeVertexNormals(); g.setIndex(idx);
         const m = new THREE.Mesh(g, gm); m.receiveShadow = shadows; m.renderOrder = 1; // tanah digambar terakhir: yang tertutup gedung/aspal tak dihitung
@@ -663,7 +668,7 @@ const MalangWorld = {
       };
       const bagi = (n, o) => { const L = []; for (let i = 0; i < n; i++) { const k = Math.floor((o + i * TT.step) / S); if (!L.length || L[L.length - 1][0] !== k) L.push([k, i, i + 1]); else L[L.length - 1][2] = i + 1; } return L; };
       const I = bagi(TT.nx - 1, TT.x0), J = bagi(TT.nz - 1, TT.z0);
-      I.forEach(([a, i0, i1]) => J.forEach(([b, j0, j1]) => this._petak(a * S + 1, b * S + 1).jobs.push(() => petak(i0, i1, j0, j1))));
+      I.forEach(([a, i0, i1]) => J.forEach(([b, j0, j1]) => this._petak(a * S + 1, b * S + 1).jobs.push(() => petak(i0, i1, j0, j1, this.T, D.real && D.real.cls, Nyata.Suhat.on ? Nyata.Suhat.lewat : null))));
     }
 
     yield;
@@ -774,8 +779,10 @@ const MalangWorld = {
     // jalan kampung / jalan lain
     {
       const km = Nyata.asphalt(false, tint.clone().multiplyScalar(1.12)), S = this.TILE, cells = new Map(); km.polygonOffset = true; km.polygonOffsetFactor = -1; // jalan kampung: tanpa marka
-      D.croads.forEach((r, i) => { const p = r.p; for (let k = 0; k + 5 < p.length; k += 3) { const key = Math.floor(p[k] / S) * 100003 + Math.floor(p[k + 2] / S); let L = cells.get(key); if (!L) cells.set(key, (L = { x: p[k], z: p[k + 2], a: [] })); L.a.push(i, k / 3); } });
-      const buat = (A) => {
+      const kb = Nyata.asphalt(true, tint.clone().multiplyScalar(1.04)); kb.polygonOffset = true; kb.polygonOffsetFactor = -2; // jalan besar: bermarka
+      this._petakCroads = function* (dari) { cells.clear(); for (let i = dari; i < D.croads.length; i++) { const r = D.croads[i], p = r.p; for (let k = 0; k + 5 < p.length; k += 3) { const key = Math.floor(p[k] / S) * 100003 + Math.floor(p[k + 2] / S); let L = cells.get(key); if (!L) cells.set(key, (L = { x: p[k], z: p[k + 2], a: [] })); L.a.push(i, k / 3); } if (dari && i % 500 === 0) yield; }
+        for (const L of cells.values()) { const A = Int32Array.from(L.a), s = this._petak(L.x, L.z), j = [Math.floor(L.x / S), Math.floor(L.z / S)]; s.jadi = false; s.jobs.push(() => { const a = [], b = []; for (let e = 0; e < A.length; e += 2) (D.croads[A[e]].w >= 7 ? b : a).push(A[e], A[e + 1]); if (a.length) buat(a, km); if (b.length) buat(b, kb); }); if (D.real) s.jobs.push(() => Nyata.Kota.jalan(A, j[0], j[1])); } };
+      const buat = (A, bahan) => {
         const pos = [], uv = [], idx = []; let li = -1, lk = -2;
         const titik = (r, p, k, v) => { const n = p.length / 3, hw = r.w / 2, a = Math.max(0, k - 1) * 3, b = Math.min(n - 1, k + 1) * 3, c = k * 3; let tx = p[b] - p[a], tz = p[b + 2] - p[a + 2]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L; pos.push(p[c] - tz * hw, p[c + 1], p[c + 2] + tx * hw, p[c] + tz * hw, p[c + 1], p[c + 2] - tx * hw); uv.push(0, v / 9, 1, v / 9); };
         let v = 0;
@@ -786,9 +793,9 @@ const MalangWorld = {
           const q = pos.length / 3 - 4; idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3);
         }
         const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(idx); g.computeVertexNormals();
-        const m = new THREE.Mesh(g, km); m.receiveShadow = shadows; this._addTile(m, { ground: true });
+        const m = new THREE.Mesh(g, bahan); m.receiveShadow = shadows; this._addTile(m, { ground: true });
       };
-      cells.forEach((L) => { const A = Int32Array.from(L.a); const s = this._petak(L.x, L.z); s.jobs.push(() => buat(A)); if (D.real) s.jobs.push(() => Nyata.Kota.jalan(A, Math.floor(L.x / S), Math.floor(L.z / S))); });
+      yield* this._petakCroads(0);
     }
 
     yield;
@@ -856,7 +863,7 @@ const MalangWorld = {
     yield;
     // ---- pohon
     {
-      const Tr = D.trees.filter((t) => t.taman || !this._cleared(t[0], t[2], 0)), palms = Tr.filter((t) => t[3]), rest = Tr.filter((t) => !t[3]);
+      const Tr = D.trees.filter((t) => t.taman || (t[0] > this.bounds.x0 + 330 && !this._cleared(t[0], t[2], 0))), palms = Tr.filter((t) => t[3]), rest = Tr.filter((t) => !t[3]);
       Nyata.trees(this, scene, rest, dark, shadows);
       if (palms.length) Nyata.palms(this, scene, palms, dark, shadows);
     }
@@ -868,7 +875,7 @@ const MalangWorld = {
     Nyata.Cyber.build(this, scene, dark, shadows, night); yield;
     Nyata.Dieng.build(this, scene, dark, shadows, night, tint); yield;
     Nyata.Langsep.build(this, scene, dark, shadows, night, tint); yield;
-    Nyata.Ijen.build(this, scene, dark, shadows, night, tint); yield; Nyata.Balapan.build(this, scene, dark, shadows, night, tint); yield; Nyata.Kawi.build(this, scene, dark, shadows, night, tint); yield; Nyata.KawiT.build(this, scene, dark, shadows, night, tint); yield; Nyata.Hakim.build(this, scene, dark, shadows, night, tint); yield; Nyata.Merdeka.build(this, scene, dark, shadows, night, tint); yield; Nyata.Kayutangan.build(this, scene, dark, shadows, night, tint); yield;
+    Nyata.Ijen.build(this, scene, dark, shadows, night, tint); yield; Nyata.Balapan.build(this, scene, dark, shadows, night, tint); yield; Nyata.Kawi.build(this, scene, dark, shadows, night, tint); yield; Nyata.KawiT.build(this, scene, dark, shadows, night, tint); yield; Nyata.Hakim.build(this, scene, dark, shadows, night, tint); yield; Nyata.Merdeka.build(this, scene, dark, shadows, night, tint); yield; Nyata.Kayutangan.build(this, scene, dark, shadows, night, tint); yield; yield* Nyata.Suhat.build(this, scene, dark, shadows, night); yield;
 
     yield;
     // ---- landmark (sementara kotak + papan nama; detail menyusul dari foto)
@@ -883,11 +890,11 @@ const MalangWorld = {
 
     yield;
     // ---- batas peta
-    const Bn = this.bounds;
+    this._pagarBatas = () => { const Bn = this.bounds;
     World.addWall(Bn.x0 - 5, Bn.z0 - 5, Bn.x1 + 5, Bn.z0 + 40);
     World.addWall(Bn.x0 - 5, Bn.z1 - 40, Bn.x1 + 5, Bn.z1 + 5);
     World.addWall(Bn.x0 - 5, Bn.z0 - 5, Bn.x0 + 40, Bn.z1 + 5);
-    World.addWall(Bn.x1 - 40, Bn.z0 - 5, Bn.x1 + 5, Bn.z1 + 5);
+    World.addWall(Bn.x1 - 40, Bn.z0 - 5, Bn.x1 + 5, Bn.z1 + 5); this._batas = World.walls.slice(-4); }; this._pagarBatas();
 
     World.metalMat = new THREE.MeshStandardMaterial({ color: 0x3a3a44, roughness: 0.5, metalness: 0.7, envMap: World.envMap, envMapIntensity: 0.5 });
     World.natureMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, flatShading: true });
@@ -959,7 +966,7 @@ const MalangWorld = {
       THREE.ShapeUtils.triangulateShape(pts, []).forEach((f) => f.forEach((i) => C.rp.push(pts[i].x, y1, pts[i].y)));
     };
     { const cells = new Map(), S = this.TILE; Q.polys.forEach((q, n) => { if (q.skip) return; const x = q[3] / 10, z = q[4] / 10, key = Math.floor(x / S) + ',' + Math.floor(z / S); let L = cells.get(key); if (!L) cells.set(key, (L = { x, z, n: [] })); L.n.push(n); });
-      cells.forEach((L) => this._petak(L.x, L.z).jobs.push(() => { const C = { p: [], u: [], c: [], rp: [] }; L.n.forEach((n) => denah(C, n)); put(C.p, pm, C.u, C.c, shadows); put(C.rp, rm, null, null, false); }, () => Nyata.Kota.on && Nyata.Kota.petakDenah(L.n))); }
+      this._denah = (L) => { const s = this._petak(L.x, L.z); s.jadi = false; s.jobs.push(() => { const C = { p: [], u: [], c: [], rp: [] }; L.n.forEach((n) => denah(C, n)); put(C.p, pm, C.u, C.c, shadows); put(C.rp, rm, null, null, false); }, () => Nyata.Kota.on && Nyata.Kota.petakDenah(L.n)); }; cells.forEach(this._denah); }
     // ---- sungai & rel kereta: pita mengikuti tanah (di bawah aspal saat menyeberang jalan)
     const ribbon = (list, mat, lift) => { const pos = []; list.forEach(([w, a]) => {
       const n = a.length / 2, at = (i) => {
@@ -974,8 +981,9 @@ const MalangWorld = {
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.computeVertexNormals();
       const m = new THREE.Mesh(g, mat); m.receiveShadow = shadows; this._chunk(scene, m, 0);
     };
-    ribbon(Q.water, new THREE.MeshStandardMaterial({ color: lin(0x5c6a4c).multiplyScalar(dark), roughness: 0.15, metalness: 0.3, envMap: World.envMap, envMapIntensity: 0.6, side: THREE.DoubleSide }), 0.12);
-    ribbon(Q.rail, new THREE.MeshStandardMaterial({ color: lin(0x5a5048).multiplyScalar(dark), roughness: 1, side: THREE.DoubleSide }), 0.1);
+    this._bahanAir = [];
+    ribbon(Nyata.Suhat.potong(Q.water), this._bahanAir[0] = new THREE.MeshStandardMaterial({ color: lin(0x5c6a4c).multiplyScalar(dark), roughness: 0.15, metalness: 0.3, envMap: World.envMap, envMapIntensity: 0.6, side: THREE.DoubleSide }), 0.12);
+    ribbon(Q.rail, this._bahanAir[1] = new THREE.MeshStandardMaterial({ color: lin(0x5a5048).multiplyScalar(dark), roughness: 1, side: THREE.DoubleSide }), 0.1);
     // ---- papan nama tempat asli (nama dari OpenStreetMap)
     if (window.GAME_CONFIG && GAME_CONFIG.REAL_SIGNS === false) return;
     const SG = Q.signs.filter((s) => !this._cleared(s[0], s[2], 0)).slice(0, quality === 'low' ? 320 : 640), COL = [['#b8232a', '#fff'], ['#1f4fa8', '#fff'], ['#f4f1e6', '#1d2a3a'], ['#17794a', '#fff'], ['#f2c12e', '#2a1a10'], ['#20242b', '#ffd98a']];
@@ -1004,7 +1012,7 @@ const MalangWorld = {
   _streetLights(scene, T, night, dusk) {
     const D = this.D, P = D.pts, spots = [];
     D.roads.forEach((r) => {
-      if (r.stub || r.hid || r.bal || r.w < 6) return;
+      if (r.stub || r.hid || r.bal || r.jbt || r.w < 6) return;
       const ch = r.chain;
       let acc = 17, side = 1;
       for (let k = 1; k < ch.length - 1; k++) {
@@ -1537,20 +1545,27 @@ const MalangWorld = {
     this._gambarPeta(c, B.x0, B.z0, res); this.map = c; this.mapB = { x0: B.x0, z0: B.z0, x1: B.x0 + c.width / res, z1: B.z0 + c.height / res };
     this._dk = null;
   },
-  _gambarPeta(c, x0, z0, res) {
+  // peta seluruh kota setelah kawasan luar tersambung; digambar dicicil ke kanvas baru lalu ditukar
+  *_petaBesar() {
+    const B = this.bounds, res = 2000 / Math.max(B.x1 - B.x0, B.z1 - B.z0), c = Tex.canvas(Math.ceil((B.x1 - B.x0) * res), Math.ceil((B.z1 - B.z0) * res)), D = this.D, L = D.croads; yield;
+    const semua = L; for (let i = 0; i < semua.length; i += 600) { this._gambarPeta(c, B.x0, B.z0, res, semua.slice(i, i + 600), !i, i + 600 >= semua.length); yield; }
+    this.map = c; this.mapB = { x0: B.x0, z0: B.z0, x1: B.x0 + c.width / res, z1: B.z0 + c.height / res }; this._dk = null;
+  },
+  _gambarPeta(c, x0, z0, res, CR = this.D.croads, awal = true, akhir = true) {
     const D = this.D, P = D.pts, g = c.getContext('2d'), x1 = x0 + c.width / res, z1 = z0 + c.height / res, m = 12;
-    g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0d1410'; g.fillRect(0, 0, c.width, c.height);
+    if (awal) { g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#0d1410'; g.fillRect(0, 0, c.width, c.height); }
     g.setTransform(res, 0, 0, res, -x0 * res, -z0 * res);
     g.lineCap = 'round'; g.lineJoin = 'round';
-    g.strokeStyle = '#2f2b45';
-    D.croads.forEach((r) => {
+    CR.forEach((r) => {
+      g.strokeStyle = r.w >= 7 ? '#8b82bd' : res < 0.18 ? '#454068' : '#2f2b45';
       const p = r.p, b = r.kotak || (r.kotak = (() => { let a = 1e9, e = -1e9, f = 1e9, h = -1e9; for (let k = 0; k < p.length; k += 3) { a = Math.min(a, p[k]); e = Math.max(e, p[k]); f = Math.min(f, p[k + 2]); h = Math.max(h, p[k + 2]); } return [a, e, f, h]; })());
       if (b[1] < x0 - m || b[0] > x1 + m || b[3] < z0 - m || b[2] > z1 + m) return;
-      g.lineWidth = Math.max(5, r.w * 1.4);
+      g.lineWidth = Math.max(r.w >= 7 ? 9 : 5, r.w * 1.4, (r.w >= 7 ? 1.9 : 0.9) / res);
       g.beginPath();
       for (let k = 0; k < p.length; k += 3) { if (k) g.lineTo(p[k], p[k + 2]); else g.moveTo(p[k], p[k + 2]); }
       g.stroke();
     });
+    if (!akhir) return;
     // taman alun-alun
     {
       const A = this.ALUN;
@@ -1567,13 +1582,15 @@ const MalangWorld = {
     });
   },
   // kotak batas jalan utama (untuk peta besar)
-  routeBounds() {
+  routeBounds(kota) {
     if (!this._rb) {
       let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
       this.D.pts.forEach((p) => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[2]); z1 = Math.max(z1, p[2]); });
       this._rb = { x0: x0 - 150, x1: x1 + 150, z0: z0 - 150, z1: z1 + 150 };
     }
-    return this._rb;
+    const p = Luar.on && Game.player, r = this._rb, B = this.bounds; // sedang di luar kawasan awal → tampilkan seluruh kota
+    if (kota != null) return kota && Luar.on ? B : r;
+    return p && (p.x < r.x0 || p.x > r.x1 || p.z < r.z0 || p.z > r.z1) ? B : r;
   },
   // hanya potongan peta yang terlihat di kanvas tujuan yang digambar (minimap: ±500×500 px,
   // bukan seluruh peta ±2400×3750 px tiap frame); API tetap drawMap(ctx) dengan transform dunia
@@ -1631,6 +1648,20 @@ const MalangTraffic = {
       put(ln.a, ln, 1);
       if (!ln.r.oneway) put(ln.b, ln, -1);
     });
+    this._put = put; if (this._susulan) { const L = this._susulan; this._susulan = null; this.tambah(L); }
+  },
+  // jalan besar yang datang belakangan (js/malang-luar.js); ujung jalan dikenali dari letaknya
+  tambah(L) {
+    if (!this.lanes) { this._susulan = L; return; }
+    const kunci = (p) => Math.round(p[0]) + ',' + Math.round(p[2]), ujung = new Map(); this.lanes.forEach((ln) => { ujung.set(kunci(ln.pts[0]), ln.a); ujung.set(kunci(ln.pts[ln.pts.length - 1]), ln.b); });
+    L.forEach((c) => {
+      const pts = [], cum = [0], p = c.p; for (let k = 0; k < p.length; k += 3) pts.push([p[k], p[k + 1], p[k + 2]]); for (let k = 1; k < pts.length; k++) cum.push(cum[k - 1] + Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][2] - pts[k - 1][2]));
+      if (cum[cum.length - 1] < 12) return; const nd = (q) => { const k = kunci(q); return ujung.has(k) ? ujung.get(k) : k; }, r = c.road || { w: c.w, oneway: false }, ln = { r, pts, cum, len: cum[cum.length - 1], a: nd(pts[0]), b: nd(pts[pts.length - 1]), off: r.oneway ? c.w * 0.22 : Math.min(3.2, c.w * 0.27) };
+      this.lanes.push(ln); this._put(ln.a, ln, 1); if (!r.oneway) this._put(ln.b, ln, -1);
+    });
+  },
+  _sekitar(p, R) { // jalur yang melintas dekat p
+    return this.lanes.filter((ln) => { const b = ln.kotak || (ln.kotak = ln.pts.reduce((q, t) => [Math.min(q[0], t[0]), Math.max(q[1], t[0]), Math.min(q[2], t[2]), Math.max(q[3], t[2])], [1e9, -1e9, 1e9, -1e9])); return b[0] < p.x + R && b[1] > p.x - R && b[2] < p.z + R && b[3] > p.z - R; });
   },
   _pose(c) {
     const ln = c.ln, s = c.dir > 0 ? U.clamp(c.s, 0, ln.len) : U.clamp(ln.len - c.s, 0, ln.len);
@@ -1655,8 +1686,9 @@ const MalangTraffic = {
   },
   _place(c, dmin, dmax, near) {
     const p = near || this._near || { x: 0, z: 0 };
+    const dekat = this._sekitar(p, dmax); if (!dekat.length) return false;
     for (let k = 0; k < 40; k++) {
-      const ln = U.pick(this.lanes);
+      const ln = U.pick(dekat);
       const pt = U.pick(ln.pts);
       const d = Math.hypot(pt[0] - p.x, pt[2] - p.z);
       if (d < dmin || d > dmax) continue;

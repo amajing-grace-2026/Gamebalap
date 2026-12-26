@@ -24,6 +24,7 @@ const TIMES = {
 };
 
 const World = {
+  asalY: 1e9, // tinggi mobil yang sedang dihitung (membedakan di atas / di bawah jembatan)
   isMalang: true,
   barriers: [],
   barrierMeshes: [],

@@ -14,7 +14,10 @@ const GPS = {
   CELL: 60,
 
   // ------------------------------------------------------------ graf jalan
-  _build() {
+  _build() { const g = this._graf(); while (!g.next().done); },
+  // dibuat ulang dicicil setelah kawasan luar kota tersambung
+  *siapkan() { yield* this._graf(); this._t = 0; },
+  *_graf() {
     const nodes = [], edges = [];
     const nodeOf = new Map();
     const node = (key, x, z) => {
@@ -35,16 +38,17 @@ const GPS = {
         }
       });
       // jalan kecil / penghubung (mis. Jl. Merdeka di sekeliling alun-alun): sebagian besar jaringan kota
-      (D.croads || []).forEach((r) => {
+      let no = 0; for (const r of D.croads || []) {
         const p = r.p;
-        for (let k = 0; k + 5 < p.length; k += 3) edge(node(ck(p[k], p[k + 2]), p[k], p[k + 2]), node(ck(p[k + 3], p[k + 5]), p[k + 3], p[k + 5]));
-      });
+        for (let k = 0; k + 5 < p.length; k += 3) edge(node(ck(p[k], p[k + 2]), p[k], p[k + 2]), node(ck(p[k + 3], p[k + 5]), p[k + 3], p[k + 5]), r.searah);
+        if (++no % 250 === 0) yield;
+      }
     }
     edges.forEach((e) => { e.len = Math.hypot(nodes[e.b].x - nodes[e.a].x, nodes[e.b].z - nodes[e.a].z) || 0.01; });
     // indeks ruang untuk mencari ruas terdekat
     const cells = new Map(), C = this.CELL;
-    edges.forEach((e, k) => {
-      const A = nodes[e.a], B = nodes[e.b];
+    yield; for (let k = 0; k < edges.length; k++) {
+      const e = edges[k], A = nodes[e.a], B = nodes[e.b];
       const i0 = Math.floor(Math.min(A.x, B.x) / C), i1 = Math.floor(Math.max(A.x, B.x) / C);
       const j0 = Math.floor(Math.min(A.z, B.z) / C), j1 = Math.floor(Math.max(A.z, B.z) / C);
       for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
@@ -53,35 +57,37 @@ const GPS = {
         if (!L) { L = []; cells.set(key, L); }
         L.push(k);
       }
-    });
-    this.g = { nodes, edges, cells };
+      if (k % 6000 === 5999) yield;
+    }
+    const G = { nodes, edges, cells };
     // ujung jalan yang "menggantung" (hanya 1 sambungan) sering berhenti di tengah ruas jalan lain:
     // sambungkan ke titik terdekat pada ruas itu (≤ 8 m) supaya rute bisa lewat
     const cnt = new Int32Array(nodes.length);
     edges.forEach((e) => { cnt[e.a]++; cnt[e.b]++; });
     const nEdges = edges.length;
     for (let i = 0, n0 = nodes.length; i < n0; i++) {
-      if (cnt[i] !== 1) continue;
+      if (i % 6000 === 5999) yield; if (cnt[i] !== 1) continue;
       const q = nodes[i];
-      const hit = this._nearEdges(q.x, q.z, 6).find((h) => h.d < 8 && h.k < nEdges && edges[h.k].a !== i && edges[h.k].b !== i);
+      const hit = this._nearEdges(q.x, q.z, 6, G).find((h) => h.d < 8 && h.k < nEdges && edges[h.k].a !== i && edges[h.k].b !== i);
       if (!hit) continue;
       const e = edges[hit.k];
       const m = nodes.length; nodes.push({ x: hit.x, z: hit.z });
       [[i, m], [m, e.a], [m, e.b]].forEach(([a, b]) => edges.push({ a, b, oneway: false, len: Math.hypot(nodes[b].x - nodes[a].x, nodes[b].z - nodes[a].z) || 0.01 }));
     }
-    const adj = nodes.map(() => []);
-    edges.forEach((e, k) => {
-      adj[e.a].push({ to: e.b, w: e.len, e: k });
+    yield; const adj = nodes.map(() => []); yield;
+    for (let k = 0; k < edges.length; k++) {
+      const e = edges[k]; adj[e.a].push({ to: e.b, w: e.len, e: k });
       adj[e.b].push({ to: e.a, w: e.oneway ? e.len * 4 : e.len, e: k });
-    });
+      if (k % 15000 === 14999) yield;
+    }
     // simpang sungguhan = simpul dengan ≥ 3 tetangga berbeda
-    const deg = adj.map((L) => new Set(L.map((o) => o.to)).size);
-    Object.assign(this.g, { adj, deg });
+    const deg = new Uint8Array(adj.length); for (let i = 0; i < adj.length; i++) { const L = adj[i]; let n = 0; for (let a = 0; a < L.length; a++) { let baru = true; for (let b = 0; b < a; b++) if (L[b].to === L[a].to) baru = false; if (baru) n++; } deg[i] = n; if (i % 15000 === 14999) yield; }
+    this.g = Object.assign(G, { adj, deg });
   },
 
   // ruas-ruas terdekat ke (x,z), diurutkan dari yang paling dekat
-  _nearEdges(x, z, max) {
-    const G = this.g, C = this.CELL, seen = new Set(), out = [];
+  _nearEdges(x, z, max, G = this.g) {
+    const C = this.CELL, seen = new Set(), out = [];
     for (let r = 1; r <= 12 && out.length < max; r += 2) {
       const ci = Math.floor(x / C), cj = Math.floor(z / C);
       for (let i = ci - r; i <= ci + r; i++) for (let j = cj - r; j <= cj + r; j++) {
@@ -106,8 +112,8 @@ const GPS = {
     const S = this._nearEdges(from.x, from.z, 3), T = this._nearEdges(to.x, to.z, 4);
     if (!S.length || !T.length) return null;
     const s = S[0];
-    const dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1);
-    const heap = [];
+    const dist = new Float64Array(n).fill(Infinity), prev = new Int32Array(n).fill(-1), selesai = new Uint8Array(n);
+    const heap = [], N = G.nodes, sisa = (i) => Math.hypot(N[i].x - to.x, N[i].z - to.z); // A*: simpul yang mengarah ke tujuan didahulukan
     const push = (i, d) => { heap.push([d, i]); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = 2 * c + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
     const e0 = G.edges[s.k];
@@ -116,8 +122,8 @@ const GPS = {
     const fwdB = heading === undefined ? 1 : Math.cos(Math.atan2(B.x - A.x, B.z - A.z) - heading);
     const uturn = 60;
     const da = e0.len * s.t + (fwdB > 0.3 ? uturn : 0), db = e0.len * (1 - s.t) + (fwdB < -0.3 ? uturn : 0);
-    dist[e0.a] = da; push(e0.a, da);
-    if (db < dist[e0.b]) { dist[e0.b] = db; push(e0.b, db); }
+    dist[e0.a] = da; push(e0.a, da + sisa(e0.a));
+    if (db < dist[e0.b]) { dist[e0.b] = db; push(e0.b, db + sisa(e0.b)); }
     const goal = new Map(); // simpul → biaya sisa ke titik tujuan
     T.forEach((t) => {
       const e = G.edges[t.k];
@@ -128,13 +134,13 @@ const GPS = {
     });
     let best = Infinity, bestNode = -1;
     while (heap.length) {
-      const [d, i] = pop();
-      if (d > dist[i] || d >= best) continue;
+      const [f, i] = pop(), d = dist[i];
+      if (f >= best) break; if (selesai[i]) continue; selesai[i] = 1;
       const gl = goal.get(i);
       if (gl && d + gl.c < best) { best = d + gl.c; bestNode = i; }
       G.adj[i].forEach((o) => {
         const nd = d + o.w;
-        if (nd < dist[o.to]) { dist[o.to] = nd; prev[o.to] = i; push(o.to, nd); }
+        if (nd < dist[o.to]) { dist[o.to] = nd; prev[o.to] = i; push(o.to, nd + sisa(o.to)); }
       });
     }
     if (bestNode < 0) return null;
@@ -179,7 +185,7 @@ const GPS = {
     // hitung ulang: tujuan berubah, tiap 1,5 dtk, atau pemain keluar jalur > 25 m
     let off = 0;
     if (this.route) off = this._distToRoute(p.x, p.z);
-    if (key !== this._key || !this.route || this._t <= 0 || off > 25) {
+    if (key !== this._key || !this.route || (this._t <= 0 && off > 6) || off > 25) {
       const r = this._path({ x: p.x, z: p.z }, tgt, p.h);
       this.route = r ? r.pts : [{ x: p.x, z: p.z }, { x: tgt.x, z: tgt.z }];
       this._key = key;

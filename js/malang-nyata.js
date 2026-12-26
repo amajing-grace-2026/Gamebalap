@@ -304,7 +304,7 @@ const Nyata = {
     [11, 29].forEach((seed, v) => {
       const L = list.filter((t, i) => i % 2 === v);
       W._tiled(scene, this.treeGeo(seed, low ? 30 : 84), mat, L.length, (k, m, c) => {
-        const t = L[k], z = (t[4] || 0.85) * (0.85 + ((k * 37) % 10) / 28);
+        const t = L[k], z = Toko.halang(t[0], t[2]) ? 0.0001 : (t[4] || 0.85) * (0.85 + ((k * 37) % 10) / 28);
         q.setFromAxisAngle(Y, k * 2.4); m.compose(p.set(t[0], t[1], t[2]), q, s.set(z * (0.92 + (k % 5) * 0.04), z, z));
         const h = ((k * 53) % 17) / 17; c.setRGB(0.86 + h * 0.28, 0.9 + h * 0.14, 0.78 + ((k * 31) % 7) / 28);
       }, { color: true, cast: shadows, receive: false, depth: mat.userData.depth, at: (k) => [L[k][0], L[k][2]], roboh: 0.3 });
@@ -422,7 +422,7 @@ const Nyata = {
     const ujung = []; // tiap titik kabel: tiang di kedua ujung & letaknya di antara keduanya (untuk roboh.js)
     const seg = (a, b, i, j, t0, t1) => { const k = Math.floor(a[0] / S) * 1000 + Math.floor(a[2] / S); let L = cells.get(k); if (!L) cells.set(k, (L = [])); L.push(...a, ...b); (L.i || (L.i = [])).push(i, j, i, j); (L.u || (L.u = [])).push(t0, t1); };
     W.D.roads.forEach((r) => {
-      if (r.stub || r.rb || r.w < 6) return;
+      if (r.stub || r.rb || r.jbt || r.w < 6) return;
       const ch = r.chain, run = []; let acc = 30;
       for (let k = 1; k < ch.length - 1; k++) {
         const a = P[ch[k - 1]], p = P[ch[k]], b = P[ch[k + 1]]; acc += Math.hypot(p[0] - a[0], p[2] - a[2]); if (acc < 36) continue;
