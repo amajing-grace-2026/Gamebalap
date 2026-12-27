@@ -7,7 +7,7 @@
 <meta name="description" content="Game balap jalanan malam di browser: free roam, tuning, drift, drag, sirkuit dan sprint.">
 <link rel="preload" as="image" href="icons/sampul.webp" media="(min-aspect-ratio: 1/1)" fetchpriority="high">
 <link rel="preload" as="image" href="icons/sampul-hp.webp" media="(max-aspect-ratio: 1/1)" fetchpriority="high">
-<link rel="stylesheet" href="css/style.css?v=fada6a2e">
+<link rel="stylesheet" href="css/style.css?v=c0528d7c">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#07050f">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -36,6 +36,7 @@
           <button id="au-masuk" class="btn">MASUK</button>
           <button id="au-daftar" class="btn">DAFTAR</button>
         </div>
+        <button id="au-kemudi" class="btn au-kemudi" type="button"><span>🎮 Cara menyetir</span><b>SATU JARI</b></button>
         <button id="au-quit" class="au-teks">Keluar game</button>
       </div>
       <div class="au-form">
@@ -150,12 +151,12 @@ addEventListener('click', function (e) { var b = e.target.closest && e.target.cl
     <h2>PILIH CARA MENYETIR</h2>
     <div class="km-dua">
       <button type="button" class="km" data-pilih="satu">
-        <span class="km-g satu"><i></i></span><b>SATU JARI</b><small>Tahan layar lalu geser: atas gas, bawah rem, samping belok</small></button>
+        <span class="km-g satu"><i></i></span><b>SATU JARI</b><small>Tahan layar (atau klik mouse) lalu geser: atas gas, bawah rem, samping belok</small></button>
       <button type="button" class="km" data-pilih="tombol">
         <span class="km-g tombol"><em>◀</em><em>▶</em><u></u><em>REM</em><em class="g">GAS</em></span><b>TOMBOL</b><small>Tombol gas, rem, dan arah kiri kanan di layar</small></button>
     </div>
-    <button type="button" id="km-penuh" class="km-penuh"><span>⛶ Layar penuh mendatar</span><b>YA</b></button>
-    <p class="small muted">Bisa diganti kapan saja lewat menu ☰</p>
+    <button type="button" id="km-penuh" class="km-penuh"><span>⛶ Layar penuh</span><b>YA</b></button>
+    <p class="small muted"><span id="km-kb">Keyboard tetap bisa dipakai di kedua pilihan.<br></span>Bisa diganti kapan saja lewat menu ☰</p>
     <button class="btn ghost" data-close="kemudi">TUTUP</button>
   </div>
 </div>
@@ -414,12 +415,12 @@ window.NR_JAUH = 'js/malang-jauh.js?v=a9d5f686';
 <script defer src="js/mobil-nyata.js?v=00fe622f"></script>
 <script defer src="js/aksesori.js?v=1dd8f04f"></script>
 <script defer src="js/showroom.js?v=ea78d276"></script>
-<script defer src="js/footer.js?v=8da00ccb"></script>
-<script defer src="js/ui.js?v=57eb8e34"></script>
+<script defer src="js/footer.js?v=40589293"></script>
+<script defer src="js/ui.js?v=892f6230"></script>
 <script defer src="js/tombol.js?v=d425e48a"></script>
-<script defer src="js/layar.js?v=6b5781af"></script>
+<script defer src="js/layar.js?v=fcfd112c"></script>
 <script defer src="js/satu-jari.js?v=a3b2584c"></script>
-<script defer src="js/main.js?v=e0017b5c"></script>
+<script defer src="js/main.js?v=5dc6f141"></script>
 <!-- Amajing Portal: catat waktu main, rekor, koin. Hanya aktif di situs yang punya folder portal. -->
 <script>window.AMJ_GAME='neonrush';if(location.protocol.indexOf('http')===0&&location.pathname.split('/').length>2)(function(d){var s=d.createElement('script');s.async=true;s.src='../5bip-xdq3-ghj1/sdk.js?h='+Math.floor(Date.now()/864e5);d.head.appendChild(s)})(document)</script>
 </body>

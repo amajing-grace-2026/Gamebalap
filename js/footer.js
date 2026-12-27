@@ -30,6 +30,10 @@ const Footer = {
     // service worker (butuh https atau localhost)
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || /^(localhost|127\.0\.0\.1)$/.test(location.hostname))) {
       navigator.serviceWorker.register('sw.js').catch(() => {});
+      // versi simpanan yang tampil ternyata lama: muat ulang, hanya selama pemain masih di halaman awal
+      navigator.serviceWorker.addEventListener('message', (e) => {
+        if (e.data && e.data.baru && (Game.state === 'boot' || Game.state === 'auth') && !UI.anyOverlay() && !document.querySelector('#auth-panel.buka')) location.reload();
+      });
     }
   },
 

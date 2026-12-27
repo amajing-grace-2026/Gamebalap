@@ -82,7 +82,7 @@ const UI = {
     sfps.onchange = () => { S.fps = sfps.checked; this.g.applySettings(); };
 
     // ---- sentuh
-    this.isTouch = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+    this.isTouch = this.layarSentuh() || S.sentuh === 'tombol'; // tombol di layar juga bisa diklik mouse
     // tombol sekali-tekan = tombol keyboard yang sama (lewat Game.onKey, jadi aturan jeda/state ikut berlaku)
     const TAP_KEY = { act: 'KeyE', reset: 'KeyR', cam: 'KeyC' };
     document.querySelectorAll('#touch button').forEach((b) => {
@@ -225,6 +225,7 @@ const UI = {
   },
 
   // ------------------------------------------------------------ HUD
+  layarSentuh() { return ('ontouchstart' in window) || navigator.maxTouchPoints > 0; },
   hudMode(mode) {
     this.$('hud').classList.toggle('hidden', mode === 'none');
     this.$('touch').classList.toggle('hidden', mode === 'none' || !this.isTouch);
@@ -603,7 +604,7 @@ const UI = {
       ? [['LANJUTKAN', 'resume', 'primary'], ['↺ KEMBALIKAN MOBIL KE JALAN', 'reset'], ['ULANGI BALAPAN', 'restart'], ['KELUAR BALAPAN', 'quit', 'danger'], ['LAGU BERIKUTNYA ♪', 'music'], ['PENGATURAN', 'settings'], ['KONTROL', 'help'], ['⏻ KELUAR GAME', 'exit', 'danger']]
       : [['LANJUTKAN', 'resume', 'primary'], ['↺ KEMBALIKAN MOBIL KE JALAN', 'reset'], ['PETA & EVENT', 'map'], ['KE GARASI', 'garage', 'cyan'], ['PAPAN PERINGKAT', 'leader'], ['LAGU BERIKUTNYA ♪', 'music'], ['PENGATURAN', 'settings'], ['KONTROL', 'help'], ['SIMPAN & KE MENU AWAL', 'logout'], ['⏻ KELUAR GAME', 'exit', 'danger']];
     // cara menyetir & layar penuh, tepat sebelum PENGATURAN
-    const pn = (Layar.elemen() || Layar.terpasang()) && g.settings.penuh, tb = Layar.hp() || this.isTouch ? [['CARA MENYETIR', 'kemudi', 'cyan']] : [];
+    const pn = (Layar.elemen() || Layar.terpasang()) && g.settings.penuh, tb = [['CARA MENYETIR', 'kemudi', 'cyan']];
     if (Layar.bisa() || Layar.hp()) tb.push([pn ? '⛶ KELUAR LAYAR PENUH' : '⛶ LAYAR PENUH', 'penuh', 'cyan']);
     btns.splice(btns.findIndex((b) => b[1] === 'settings'), 0, ...tb);
     const box = this.$('pause-btns');

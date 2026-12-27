@@ -43,8 +43,10 @@ self.addEventListener('fetch', (e) => {
     e.respondWith((async () => {
       const net = jaringan({ cache: 'no-cache' }), old = await ada(kunci);
       if (!old) return net;
-      net.catch(() => {}); e.waitUntil(net.catch(() => {}));
-      return Promise.race([net.catch(() => old), new Promise((ok) => setTimeout(() => ok(old), 800))]);
+      // yang lama terlanjur ditampilkan padahal ada versi baru → beri tahu halaman supaya memuat ulang
+      let lama = false; const teks = old.clone();
+      e.waitUntil(net.then(async (r) => { const [a, b] = await Promise.all([r.clone().text(), teks.text()]); if (!lama || !r.ok || a === b) return; await simpan(kunci, new Response(a, { headers: { 'Content-Type': 'text/html; charset=utf-8' } })); const k = await self.clients.get(e.resultingClientId); if (k) k.postMessage({ baru: true }); }).catch(() => {}));
+      return Promise.race([net.catch(() => old), new Promise((ok) => setTimeout(() => { lama = true; ok(old); }, 800))]);
     })());
   } else {
     e.respondWith(ada(req).then((old) => {

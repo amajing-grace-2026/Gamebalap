@@ -10,7 +10,7 @@ const Input = {
     addEventListener('keydown', (e) => {
       if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT')) return;
       // pakai keyboard → sembunyikan tombol sentuh (laptop layar sentuh)
-      if (UI.isTouch) { UI.isTouch = false; document.getElementById('touch').classList.add('hidden'); SatuJari.tata(); }
+      if (UI.isTouch && game.settings.sentuh !== 'tombol') { UI.isTouch = false; document.getElementById('touch').classList.add('hidden'); SatuJari.tata(); }
       if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
       SatuJari.tutup();
       if (!this.keys[e.code]) game.onKey(e.code);

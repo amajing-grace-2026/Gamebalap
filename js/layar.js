@@ -47,6 +47,8 @@ const Layar = {
     const on = !!Game.settings.penuh, m = Game.settings.sentuh === 'tombol' ? 'tombol' : 'satu';
     document.getElementById('set-penuh').checked = on; document.getElementById('set-sentuh').value = Game.settings.sentuh;
     const b = document.getElementById('km-penuh'); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.querySelector('b').textContent = on ? 'YA' : 'TIDAK';
+    document.querySelector('#au-kemudi b').textContent = m === 'tombol' ? 'TOMBOL' : 'SATU JARI';
+    document.getElementById('km-kb').classList.toggle('hidden', this.hp());
     document.querySelectorAll('#kemudi [data-pilih]').forEach((e) => e.classList.toggle('sel', e.dataset.pilih === m));
     document.body.classList.toggle('penuh', !!this.elemen() || this.terpasang());
   },
@@ -54,18 +56,18 @@ const Layar = {
   // layar pilihan. lanjut = dipanggil setelah memilih (saat pertama main); tanpa itu = dibuka dari menu jeda
   pilih(lanjut) {
     this._lanjut = lanjut || null;
-    if (lanjut && Game.settings.penuh === undefined) Game.settings.penuh = true; // disarankan, bisa dimatikan di layar yang sama
+    if (Game.settings.penuh === undefined) Game.settings.penuh = this.hp(); // di HP disarankan, bisa dimatikan di layar yang sama
     document.getElementById('kemudi').classList.toggle('awal', !!lanjut);
     this.segar();
     if (lanjut) UI.show('kemudi'); else UI.openOverlay('kemudi');
   },
-  perluPilih() { try { return this.hp() && !localStorage.getItem('nr_kemudi'); } catch (e) { return false; } },
+  perluPilih() { try { return !localStorage.getItem('nr_kemudi'); } catch (e) { return false; } },
   terpilih(m) {
     const S = Game.settings;
     if (m === 'tombol' || S.sentuh === 'tombol') S.sentuh = m; // sudah satu jari: letak NOS (kanan/kiri) dibiarkan
     try { localStorage.setItem('nr_kemudi', '1'); } catch (e) { /* */ }
-    UI.isTouch = true; Game.saveSettings(); Input.lepasSentuh(); SatuJari.tata(); this.segar();
-    if (this.main()) document.getElementById('touch').classList.remove('hidden');
+    UI.isTouch = UI.isTouch || UI.layarSentuh() || m === 'tombol'; Game.saveSettings(); Input.lepasSentuh(); SatuJari.tata(); this.segar();
+    if (this.main() && UI.isTouch) document.getElementById('touch').classList.remove('hidden');
     const f = this._lanjut; this._lanjut = null;
     if (S.penuh) this.lanjut();
     if (f) { UI.hide('kemudi'); f(); } else UI.closeOverlay('kemudi');
@@ -74,6 +76,7 @@ const Layar = {
   init() {
     const $ = (i) => document.getElementById(i);
     document.querySelectorAll('#kemudi [data-pilih]').forEach((b) => b.addEventListener('click', () => this.terpilih(b.dataset.pilih)));
+    $('au-kemudi').addEventListener('click', () => { AudioSys.init(); this.pilih(); });
     // saat pertama main cukup ditandai: layar penuh dinyalakan ketika cara menyetir dipilih
     $('km-penuh').addEventListener('click', () => { if (this._lanjut) { Game.settings.penuh = !Game.settings.penuh; this.segar(); } else this.atur(!Game.settings.penuh); });
     $('set-penuh').addEventListener('change', (e) => this.atur(e.target.checked));

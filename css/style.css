@@ -90,6 +90,9 @@ h2 { margin: 0 0 14px; font-size: 20px; color: #fff; text-shadow: 0 0 12px var(-
 .auth-panel .ditekan { filter: brightness(1.35); }
 .au-teks { background: none; border: 0; color: var(--muted); font-size: 14px; font-weight: 600; padding: 6px; cursor: pointer; align-self: center; }
 .au-teks:hover { color: #fff; }
+.au-kemudi { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 10px 14px; font-size: 13px; }
+.au-kemudi b { color: var(--cyan); }
+.auth-panel .au-kemudi span { font-family: 'Rajdhani', sans-serif; font-size: 15px; letter-spacing: 0; }
 .auth-panel label { display: flex; flex-direction: column; gap: 4px; font-weight: 600; color: var(--muted); font-size: 14px; }
 .auth-panel label.hidden { display: none; }
 .auth-panel .msg:empty { display: none; }
@@ -585,4 +588,10 @@ body.kb .item.nav, body.kb .ev-item.nav { outline-offset: -2px; background: rgba
 .penuh #btn-penuh { display: none; }
 @media (max-height: 500px) {
   .km { padding: 8px; gap: 4px; } .km-g { height: 60px; } .km-g.satu::before { width: 58px; height: 58px; } .km-penuh { margin-top: 8px; padding: 8px 12px; } .kemudi-panel p { margin: 6px 0; }
+}
+/* HP mendatar: halaman awal dirapatkan; "Keluar game" tetap ada di menu ☰ */
+@media (max-height: 420px) and (min-aspect-ratio: 1/1) {
+  #au-quit { display: none; }
+  .auth-panel .btn.big { padding: 10px; } .auth-panel .au-dua .btn, .au-kemudi { padding: 7px 12px; }
+  .auth-judul .logo { font-size: 28px; } .auth-judul .tag { margin: 0 0 8px; font-size: 13px; }
 }
