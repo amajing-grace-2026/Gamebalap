@@ -7,7 +7,7 @@
 <meta name="description" content="Game balap jalanan malam di browser: free roam, tuning, drift, drag, sirkuit dan sprint.">
 <link rel="preload" as="image" href="icons/sampul.webp" media="(min-aspect-ratio: 1/1)" fetchpriority="high">
 <link rel="preload" as="image" href="icons/sampul-hp.webp" media="(max-aspect-ratio: 1/1)" fetchpriority="high">
-<link rel="stylesheet" href="css/style.css?v=fad1b7cb">
+<link rel="stylesheet" href="css/style.css?v=fada6a2e">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#07050f">
 <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
@@ -131,6 +131,7 @@ addEventListener('click', function (e) { var b = e.target.closest && e.target.cl
   <div class="t-util">
     <button data-k="reset" class="t-reset" title="Kembalikan mobil ke jalan (R)" aria-label="Kembalikan mobil ke jalan">↺</button>
     <button data-k="cam" class="t-cam" title="Ganti kamera (C)" aria-label="Ganti kamera">CAM</button>
+    <button id="btn-penuh" title="Layar penuh" aria-label="Layar penuh">⛶</button>
   </div>
 </div>
 
@@ -140,6 +141,33 @@ addEventListener('click', function (e) { var b = e.target.closest && e.target.cl
     <h2 id="pause-title">JEDA</h2>
     <div id="pause-btns" class="menu-btns"></div>
     <p class="small muted" id="pause-user"></p>
+  </div>
+</div>
+
+<!-- ============ CARA MENYETIR ============ -->
+<div id="kemudi" class="screen dim center">
+  <div class="panel kemudi-panel">
+    <h2>PILIH CARA MENYETIR</h2>
+    <div class="km-dua">
+      <button type="button" class="km" data-pilih="satu">
+        <span class="km-g satu"><i></i></span><b>SATU JARI</b><small>Tahan layar lalu geser: atas gas, bawah rem, samping belok</small></button>
+      <button type="button" class="km" data-pilih="tombol">
+        <span class="km-g tombol"><em>◀</em><em>▶</em><u></u><em>REM</em><em class="g">GAS</em></span><b>TOMBOL</b><small>Tombol gas, rem, dan arah kiri kanan di layar</small></button>
+    </div>
+    <button type="button" id="km-penuh" class="km-penuh"><span>⛶ Layar penuh mendatar</span><b>YA</b></button>
+    <p class="small muted">Bisa diganti kapan saja lewat menu ☰</p>
+    <button class="btn ghost" data-close="kemudi">TUTUP</button>
+  </div>
+</div>
+
+<!-- ============ PUTAR HP ============ -->
+<div id="putar" class="screen dim center">
+  <div class="panel menu-panel">
+    <div class="putar-hp"></div>
+    <h2>PUTAR HP-MU</h2>
+    <p>Miringkan HP ke posisi mendatar. Game lanjut sendiri.</p>
+    <p class="small muted">HP tidak ikut berputar? Matikan kunci rotasi. Di iPhone, layar penuh didapat lewat Bagikan → Tambah ke Layar Utama.</p>
+    <button class="btn ghost" id="putar-tegak">MAIN TEGAK SAJA</button>
   </div>
 </div>
 
@@ -263,8 +291,9 @@ addEventListener('click', function (e) { var b = e.target.closest && e.target.cl
       <select id="set-time"><option value="dusk">Senja (realistis)</option><option value="day">Siang</option><option value="night">Malam (neon)</option></select></div>
     <div class="set-row"><span>Transmisi</span>
       <select id="set-trans"><option value="auto">Otomatis</option><option value="manual">Manual (E/Q)</option></select></div>
+    <div class="set-row"><span>Layar penuh (HP: mendatar)</span><input type="checkbox" id="set-penuh"></div>
     <div class="set-row"><span>Kontrol Sentuh (HP)</span>
-      <select id="set-sentuh"><option value="satu">Satu jari, NOS di kanan</option><option value="satu-kiri">Satu jari, NOS di kiri</option><option value="tombol">Tombol panah &amp; pedal</option></select></div>
+      <select id="set-sentuh"><option value="satu">Satu jari, NOS di kanan</option><option value="satu-kiri">Satu jari, NOS di kiri</option><option value="tombol">Tombol gas, rem &amp; arah</option></select></div>
     <div class="set-row"><span>Kamera</span>
       <select id="set-cam"><option value="0">Belakang dekat</option><option value="1">Belakang jauh</option><option value="2">Kap mesin</option></select></div>
     <div class="set-row"><span>Lalu lintas di kota</span><input type="checkbox" id="set-traffic"></div>
@@ -386,10 +415,11 @@ window.NR_JAUH = 'js/malang-jauh.js?v=a9d5f686';
 <script defer src="js/aksesori.js?v=1dd8f04f"></script>
 <script defer src="js/showroom.js?v=ea78d276"></script>
 <script defer src="js/footer.js?v=8da00ccb"></script>
-<script defer src="js/ui.js?v=eb33868b"></script>
-<script defer src="js/tombol.js?v=2a75966d"></script>
+<script defer src="js/ui.js?v=57eb8e34"></script>
+<script defer src="js/tombol.js?v=d425e48a"></script>
+<script defer src="js/layar.js?v=6b5781af"></script>
 <script defer src="js/satu-jari.js?v=a3b2584c"></script>
-<script defer src="js/main.js?v=9dce5e42"></script>
+<script defer src="js/main.js?v=e0017b5c"></script>
 <!-- Amajing Portal: catat waktu main, rekor, koin. Hanya aktif di situs yang punya folder portal. -->
 <script>window.AMJ_GAME='neonrush';if(location.protocol.indexOf('http')===0&&location.pathname.split('/').length>2)(function(d){var s=d.createElement('script');s.async=true;s.src='../5bip-xdq3-ghj1/sdk.js?h='+Math.floor(Date.now()/864e5);d.head.appendChild(s)})(document)</script>
 </body>

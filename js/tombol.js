@@ -87,7 +87,7 @@ const MenuNav = {
     if (r.id === 'auth') { const k = document.getElementById('au-kembali'); if (k && k.getClientRects().length) { k.click(); this.set(null); this.buka(); } return true; }
     if (r.id === 'tester') { const t = r.querySelector('[data-t="close"]'); if (t) t.click(); return true; }
     if (r.id === 'eventinfo') { document.getElementById('ev-cancel').click(); return true; }
-    if (['settings', 'help', 'leader'].includes(r.id)) { r.querySelector('[data-close]').click(); if (Game.state === 'roam' || Game.state === 'race') { UI.openPause(); const b = document.querySelector('#pause-btns [data-a="' + r.id + '"]'); this.segar(); if (b) this.set(b); } return true; } // kembali ke menu jeda
+    if (['settings', 'help', 'leader', 'kemudi'].includes(r.id)) { if (Layar._lanjut) return true; r.querySelector('[data-close]').click(); if (Game.state === 'roam' || Game.state === 'race') { UI.openPause(); const b = document.querySelector('#pause-btns [data-a="' + r.id + '"]'); this.segar(); if (b) this.set(b); } return true; } // kembali ke menu jeda
     return false; // selebihnya ditangani Game.onKey
   },
   bunyi() { try { if (AudioSys.ctx && AudioSys.click) AudioSys.click(); } catch (e) { /* */ } },

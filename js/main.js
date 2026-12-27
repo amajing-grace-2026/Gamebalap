@@ -108,6 +108,7 @@ const Game = {
     this.resize(); // PMREM mengubah viewport renderer → setel ulang
     Input.init(this);
     SatuJari.init();
+    Layar.init();
     Showroom.setCar(DATA.defaultCarEntry());
     this.kota = { siap: false, p: 0 };
     this.state = 'auth';
@@ -227,6 +228,11 @@ const Game = {
     AudioSys.setVolumes(this.settings.music, this.settings.sfx);
     if (!AudioSys.playing) AudioSys.randomTrack();
     UI.hide('auth');
+    if (Layar.perluPilih()) { Layar.pilih(() => this.mulaiMain()); return; }
+    Layar.lanjut();
+    this.mulaiMain();
+  },
+  mulaiMain() {
     if (DATA.wajibBeli(DB.data)) { this.enterGarage(); return; } // balapan pertama sudah lewat: langsung ke dealer
     const p = DATA.pinjaman(DB.data);
     UI.toast(p ? DATA.carById(p.model).name + ' ini dipinjamkan untuk 1 balapan. Ikuti panah GPS ke event pertamamu!' : 'Selamat datang, ' + DB.user + '!', 'good');
@@ -248,6 +254,7 @@ const Game = {
     this.tahan = 1.6; // mobil & kota sudah terlihat, tapi mobil ditahan sebentar sebelum boleh jalan
     this.player.frozen = true;
     UI.countdown('SIAP');
+    Layar.nanti(1500);
   },
   logout() {
     DB.save(true);
@@ -423,7 +430,7 @@ const Game = {
     if (this.state !== 'roam' && this.state !== 'race') return;
     if (UI.anyOverlay()) {
       if (UI.isOpen('results')) return;
-      if (UI._keJeda) { ['settings', 'help', 'leader'].forEach((o) => UI.isOpen(o) && UI.closeOverlay(o)); if (UI.isOpen('pause')) return; }
+      if (UI._keJeda) { ['settings', 'help', 'leader', 'kemudi'].forEach((o) => UI.isOpen(o) && UI.closeOverlay(o)); if (UI.isOpen('pause')) return; }
       OVERLAYS.forEach((o) => UI.hide(o));
       this.paused = false;
     } else UI.openPause();

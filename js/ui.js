@@ -2,7 +2,7 @@
    ANTARMUKA: login, garasi, dealer, tuning, HUD, peta, hasil, menu
    ========================================================================= */
 const CLASS_REP = { E: 0, D: 0, C: 300, B: 1000, A: 2000, S: 3500 };
-const OVERLAYS = ['pause', 'eventinfo', 'map', 'results', 'leader', 'settings', 'help'];
+const OVERLAYS = ['pause', 'eventinfo', 'map', 'results', 'leader', 'settings', 'help', 'kemudi', 'putar'];
 
 const UI = {
   $(id) { return document.getElementById(id); },
@@ -55,7 +55,7 @@ const UI = {
       this.renderGarage();
       AudioSys.click();
     });
-    this.$('g-back').addEventListener('click', () => this.g.leaveGarage());
+    this.$('g-back').addEventListener('click', () => { Layar.lanjut(); this.g.leaveGarage(); });
 
     // ---- peta
     this.el.bigmap.addEventListener('click', (e) => this.mapClick(e));
@@ -76,7 +76,7 @@ const UI = {
     st.onchange = () => { S.trans = st.value; this.g.applySettings(); };
     const sj = this.$('set-sentuh');
     sj.value = S.sentuh; if (!sj.value) sj.value = S.sentuh = 'satu';
-    sj.onchange = () => { S.sentuh = sj.value; this.g.saveSettings(); Input.lepasSentuh(); SatuJari.tata(); };
+    sj.onchange = () => { S.sentuh = sj.value; this.g.saveSettings(); Input.lepasSentuh(); SatuJari.tata(); Layar.segar(); };
     sc.onchange = () => { S.cam = +sc.value; this.g.applySettings(); };
     stf.onchange = () => { S.traffic = stf.checked; this.g.applySettings(); this.g.setTraffic(); };
     sfps.onchange = () => { S.fps = sfps.checked; this.g.applySettings(); };
@@ -158,7 +158,7 @@ const UI = {
   isOpen(id) { return this.$(id).classList.contains('show'); },
   anyOverlay() { return OVERLAYS.some((o) => this.isOpen(o)); },
   openOverlay(id) {
-    this._keJeda = /^(settings|help|leader)$/.test(id) && (this.isOpen('pause') || (this._keJeda && this.isOpen(id))); // dibuka dari menu jeda → ditutup kembali ke menu jeda
+    this._keJeda = /^(settings|help|leader|kemudi)$/.test(id) && (this.isOpen('pause') || (this._keJeda && this.isOpen(id))); // dibuka dari menu jeda → ditutup kembali ke menu jeda
     OVERLAYS.forEach((o) => { if (o !== id) this.hide(o); });
     this.show(id);
     this.g.paused = true;
@@ -602,6 +602,10 @@ const UI = {
     const btns = inRace
       ? [['LANJUTKAN', 'resume', 'primary'], ['↺ KEMBALIKAN MOBIL KE JALAN', 'reset'], ['ULANGI BALAPAN', 'restart'], ['KELUAR BALAPAN', 'quit', 'danger'], ['LAGU BERIKUTNYA ♪', 'music'], ['PENGATURAN', 'settings'], ['KONTROL', 'help'], ['⏻ KELUAR GAME', 'exit', 'danger']]
       : [['LANJUTKAN', 'resume', 'primary'], ['↺ KEMBALIKAN MOBIL KE JALAN', 'reset'], ['PETA & EVENT', 'map'], ['KE GARASI', 'garage', 'cyan'], ['PAPAN PERINGKAT', 'leader'], ['LAGU BERIKUTNYA ♪', 'music'], ['PENGATURAN', 'settings'], ['KONTROL', 'help'], ['SIMPAN & KE MENU AWAL', 'logout'], ['⏻ KELUAR GAME', 'exit', 'danger']];
+    // cara menyetir & layar penuh, tepat sebelum PENGATURAN
+    const pn = (Layar.elemen() || Layar.terpasang()) && g.settings.penuh, tb = Layar.hp() || this.isTouch ? [['CARA MENYETIR', 'kemudi', 'cyan']] : [];
+    if (Layar.bisa() || Layar.hp()) tb.push([pn ? '⛶ KELUAR LAYAR PENUH' : '⛶ LAYAR PENUH', 'penuh', 'cyan']);
+    btns.splice(btns.findIndex((b) => b[1] === 'settings'), 0, ...tb);
     const box = this.$('pause-btns');
     box.innerHTML = btns.map(([t, a, c]) => `<button class="btn ${c || ''}" data-a="${a}">${t}</button>`).join('');
     box.querySelectorAll('button').forEach((b) => b.onclick = () => this.pauseAction(b.dataset.a));
@@ -610,7 +614,9 @@ const UI = {
   },
   pauseAction(a) {
     const g = this.g;
-    if (a === 'resume') this.closeOverlay('pause');
+    if (a === 'resume') { Layar.lanjut(); this.closeOverlay('pause'); }
+    else if (a === 'kemudi') Layar.pilih();
+    else if (a === 'penuh') { this.closeOverlay('pause'); Layar.tukar(); }
     else if (a === 'reset') { this.closeOverlay('pause'); g.resetPlayer(); }
     else if (a === 'restart') { this.closeOverlay('pause'); g.restartRace(); }
     else if (a === 'quit') { this.closeOverlay('pause'); g.endRace(true); }
