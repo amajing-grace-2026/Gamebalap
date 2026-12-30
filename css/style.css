@@ -595,3 +595,19 @@ body.kb .item.nav, body.kb .ev-item.nav { outline-offset: -2px; background: rgba
   .auth-panel .btn.big { padding: 10px; } .auth-panel .au-dua .btn, .au-kemudi { padding: 7px 12px; }
   .auth-judul .logo { font-size: 28px; } .auth-judul .tag { margin: 0 0 8px; font-size: 13px; }
 }
+
+/* tombol instal: satu baris penuh di paling bawah halaman awal */
+.site-foot { flex-wrap: wrap; row-gap: 8px; }
+.site-foot .sf-links { margin-left: auto; }
+.site-foot .sf-install { order: 9; flex: 1 0 100%; margin: 0; padding: 11px 14px; font-size: 14px; text-align: center; }
+.auth-wrap { bottom: calc(var(--kaki, 100px) + 8px); }
+body:not(.menunggu) #kota-muat { bottom: calc(var(--kaki, 100px) + 14px); }
+@media (max-width: 820px) { .site-foot .sf-brand { margin: 0 auto; } .site-foot .sf-links { margin: 0; } }
+@media (max-aspect-ratio: 1/1) { body:not(.menunggu) #kota-muat { bottom: auto; } }
+/* HP mendatar: tingginya terbatas, jadi semuanya satu baris dengan tombol instal di ujung kanan */
+@media (max-height: 500px) and (min-aspect-ratio: 1/1) {
+  .site-foot { flex-wrap: nowrap; gap: 6px; padding-top: 6px; padding-bottom: calc(6px + var(--sa-b)); font-size: 12px; }
+  .site-foot .sf-brand { margin: 0; } .site-foot .sf-brand span { display: none; } .site-foot .sf-brand img { height: 17px; }
+  .site-foot .sf-links { width: auto; flex-wrap: nowrap; margin: 0 auto; } .site-foot .sf-links a { padding: 5px; }
+  .site-foot .sf-install { flex: 0 0 auto; padding: 8px 12px; font-size: 11px; }
+}

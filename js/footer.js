@@ -19,7 +19,10 @@ const Footer = {
       }
     });
 
-    // tombol instal
+    // tinggi footer berubah menurut layar & tombol instal: menu di atasnya menyesuaikan
+    if (window.ResizeObserver) new ResizeObserver(() => { if (foot.offsetHeight) document.documentElement.style.setProperty('--kaki', foot.offsetHeight + 'px'); }).observe(foot);
+
+    // tombol instal: baris paling bawah halaman awal
     const btn = document.getElementById('sf-install');
     if (this.isStandalone()) { btn.classList.add('hidden'); } else {
       btn.addEventListener('click', () => this.install());
