@@ -123,7 +123,7 @@ const Toko = {
       for (const o of [0.6, 1.2, 2, 3, 4.2, 5.6]) for (const g of [0, 3.5, -3.5, 7, -7, 10.5, -10.5, 14, -14, 18, -18, 22, -22, 27, -27]) { const m = b.s.hw + (b.s.walk ? Math.min(b.s.walk, 2.6) : 0) + o, px = b.px + nx * m + b.tx * g, pz = b.pz + nz * m + b.tz * g; if (K.ruas(px, pz, 0.35) || K.gedung(px, pz, 0.35) || this.isi.some((q) => q.f && Math.hypot(q.f.x - px, q.f.z - pz) < 3.2)) continue; return { nama, x: px, z: pz, tempat: 'tepi', f: { x: px, z: pz, y: W.surface(px, pz).y, nx, nz, tiang: true, arah: -1 } }; }
       return null;
     };
-    for (const l of LM) { if (l === mal || /Meteor/i.test(l.name)) continue; const t = tepi(l.name.replace(/ \(.*| Malang$| (Sumbersari|Gajayana|Panjaitan|Pusat|Tlogomas)\b.*/g, ''), l.x + Math.sin(l.rot) * l.d / 2, l.z + Math.cos(l.rot) * l.d / 2, 60); if (t) taruh(t); } yield;
+    for (const l of LM) { if (l === mal || /Meteor/i.test(l.name)) continue; const t = tepi(l.name.replace(/ \(.*| Malang$| (Sumbersari|Gajayana|Panjaitan|Pusat|Tlogomas)\b.*/g, ''), l.x + Math.sin(l.rot) * l.d / 2, l.z + Math.cos(l.rot) * l.d / 2, 60); if (t) { if (/Asus Service/i.test(l.name)) t.skala = 2.6; taruh(t); } } yield;
     for (const [x, z, nama] of L) {
       if (x < B.x0 + 60 || x > B.x1 - 60 || z < B.z0 + 60 || z > B.z1 - 60) continue;
       if (mal && Math.hypot(x - mal.x, z - mal.z) < 48) { diMal.push(nama); continue; }
@@ -141,7 +141,7 @@ const Toko = {
     this._tebang(); yield;
     // Cyber Mall: satu menara neonbox berisi nama semua toko di dalamnya
     if (mal && diMal.length) { const t = tepi('CYBER MALL', mal.x + Math.sin(mal.rot) * mal.d / 2, mal.z + Math.cos(mal.rot) * mal.d / 2, 90); if (t) { t.daftar = diMal; taruh(t); } }
-    petak.forEach((T, k) => { const job = () => this.buat(T); W._petakDi(k).push(job); T.forEach((t) => { if (t.f.tiang) W.batang(t.f.x, t.f.z, 0.1, 'tiang', null); }); }); yield;
+    petak.forEach((T, k) => { const job = () => this.buat(T); W._petakDi(k).push(job); T.forEach((t) => { if (t.f.tiang) W.batang(t.f.x, t.f.z, 0.1 * (t.skala || 1), 'tiang', null); }); }); yield;
   },
   // pohon yang menutupi neonbox dari arah jalan ditiadakan
   _tebang() {
@@ -175,9 +175,9 @@ const Toko = {
       const t = s.t, f = t.f; if (s.dua) return; const n = [f.nx, f.nz], a = [f.nz, -f.nx];
       if (t.b) { const b = t.b, w = Math.min(b.w - 0.1, 9.5), h = Math.max(0.95, Math.min(1.7, w * 96 / 512)), y = Math.max(2, Math.min(3, b.H - h + 0.35)), lw = Math.min(w, h * 512 / 96); balok([b.cx, b.y, b.cz], a, n, -b.w / 2 + 0.05, b.w / 2 - 0.05, y - 0.03, y + h + 0.03, 0.02, 0.4); balok([b.cx, b.y, b.cz], a, n, -lw / 2, lw / 2, y, y + h, 0.38, 0.46, s.p); }
       // neonbox bendera: bidangnya tegak lurus jalan, terbaca dari dua arah
-      const o = [f.x, f.y, f.z], R = S.filter((q) => q.t === t), L = 2.3, h = 1.61, y0 = (f.tiang ? 3.5 : 3.35) + (f.tinggi || 0), q0 = f.arah < 0 ? -L - 0.1 : 0.12, puncak = y0 + R.length * (h + 0.06);
-      if (f.tiang) balok(o, a, n, -0.07, 0.07, -0.6, puncak + 0.15, -0.07, 0.07); else [y0 + 0.2, y0 + h - 0.2].forEach((y) => balok(o, a, n, -0.03, 0.03, y - 0.03, y + 0.03, 0, 0.2));
-      R.forEach((q, i) => { const y = puncak - (i + 1) * (h + 0.06); balok(o, n, [-a[0], -a[1]], q0, q0 + L, y, y + h, -0.13, 0.13, Object.assign(q.n.slice(), { balik: q.n })); });
+      const o = [f.x, f.y, f.z], R = S.filter((q) => q.t === t), k = t.skala || 1, L = 2.3 * k, h = 1.61 * k, tb = 0.07 * k, y0 = (f.tiang ? 3.5 : 3.35) + (f.tinggi || 0) + (k - 1), q0 = k > 1 ? -L / 2 : f.arah < 0 ? -L - 0.1 : 0.12, puncak = y0 + R.length * (h + 0.06);
+      if (f.tiang) balok(o, a, n, -tb, tb, -0.6, puncak + 0.15, -tb, tb); else [y0 + 0.2, y0 + h - 0.2].forEach((y) => balok(o, a, n, -0.03, 0.03, y - 0.03, y + 0.03, 0, 0.2));
+      R.forEach((q, i) => { const y = puncak - (i + 1) * (h + 0.06); balok(o, n, [-a[0], -a[1]], q0, q0 + L, y, y + h, -0.13 * k, 0.13 * k, Object.assign(q.n.slice(), { balik: q.n })); });
     });
     yield; const x = Tex.make(c); x.anisotropy = World.quality === 'low' ? 2 : 8; x.milik = true; const m = new THREE.MeshStandardMaterial({ map: x, emissiveMap: x, emissive: 0xffffff, emissiveIntensity: night ? 0.95 : dusk ? 0.6 : 0.22, color: new THREE.Color(1, 1, 1).multiplyScalar(night ? 0.32 : dusk ? 0.78 : 1), roughness: 0.6 }); m.milik = true;
     const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); G.setAttribute('uv', new THREE.Float32BufferAttribute(T2, 2)); const im = new THREE.Mesh(G, m); im.receiveShadow = false; im.castShadow = W.shadows; W._addTile(im, { cast: W.shadows });

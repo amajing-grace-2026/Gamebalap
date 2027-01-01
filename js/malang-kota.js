@@ -26,7 +26,7 @@ Nyata.Kota = {
     for (let i = 0; i < L.length; i++) { const b = L[i]; if (b.id === kecuali && b.id >= 0) continue; const dx = x - b.x, dz = z - b.z; if (b.r) { if (Math.hypot(dx, dz) < b.r + m) return true; continue; } if (Math.abs(dx * b.c - dz * b.s) < b.hw + m && Math.abs(dx * b.s + dz * b.c) < b.hd + m) return true; }
     return false;
   },
-  bebas(x, z, m, k) { return !this.ruas(x, z, m) && !this.gedung(x, z, m, k); },
+  bebas(x, z, m, k) { return !Nyata.Tidar.petak(x, z) && !this.ruas(x, z, m) && !this.gedung(x, z, m, k); },
 
   // ---------------------------------------------------------------- rancangan satu bangunan; hasilnya tetap sama setiap kali
   hias(k) {
@@ -366,7 +366,7 @@ Nyata.Kota = {
       const r = D.croads[A[e]], k = A[e + 1], p = r.p, x0 = p[k * 3], y0 = p[k * 3 + 1], z0 = p[k * 3 + 2], x1 = p[k * 3 + 3], y1 = p[k * 3 + 4], z1 = p[k * 3 + 5], l = Math.hypot(x1 - x0, z1 - z0); jl.add(A[e]); if (l < 0.6) continue;
       const nx = -(z1 - z0) / l, nz = (x1 - x0) / l, hw = r.w / 2, m = Math.max(1, Math.round(l / 6));
       for (const sd of [1, -1]) for (let i = 0; i < m; i++) { // bibir beton selokan; terputus di mulut jalan lain
-        const a = i / m, b = (i + 1) / m, P = (t, o, h) => [x0 + (x1 - x0) * t + nx * sd * o, y0 + (y1 - y0) * t + h, z0 + (z1 - z0) * t + nz * sd * o], q0 = P(a, hw + 0.42, 0), q1 = P(b, hw + 0.42, 0), q2 = P((a + b) / 2, hw + 0.42, 0); if (this.ruas(q0[0], q0[2], 0) || this.ruas(q1[0], q1[2], 0) || this.ruas(q2[0], q2[2], 0)) continue;
+        const a = i / m, b = (i + 1) / m, P = (t, o, h) => [x0 + (x1 - x0) * t + nx * sd * o, y0 + (y1 - y0) * t + h, z0 + (z1 - z0) * t + nz * sd * o], q0 = P(a, hw + 0.42, 0), q1 = P(b, hw + 0.42, 0), q2 = P((a + b) / 2, hw + 0.42, 0); if (this.ruas(q0[0], q0[2], 0) || this.ruas(q1[0], q1[2], 0) || this.ruas(q2[0], q2[2], 0) || Nyata.Tidar.dalam(q2[0], q2[2], 1)) continue;
         X.q(P(a, hw - 0.04, 0.035), P(b, hw - 0.04, 0.035), P(b, hw + 0.42, 0.05), P(a, hw + 0.42, 0.05), 0, 1, 0, uv, i % 2 ? k1 : k2); X.q(P(a, hw + 0.42, 0.05), P(b, hw + 0.42, 0.05), P(b, hw + 0.5, -0.5), P(a, hw + 0.5, -0.5), nx * sd, 0, nz * sd, uv, k2);
       }
       for (const sd of [1, -1]) if (R() < l / 11) { const t = R(), o = hw + 1.3 + R() * 2.6, x = x0 + (x1 - x0) * t + nx * sd * o, z = z0 + (z1 - z0) * t + nz * sd * o; if (this.bebas(x, z, 1.1)) { if (R() < 0.3) pohon.push([x, z, 0.45 + R() * 0.6]); else for (let i = 0; i < 2; i++) semak.push([x + (R() - 0.5) * 1.3, z + (R() - 0.5) * 1.3, 0.4 + R() * 0.6, R() < 0.75 ? 3 : Math.floor(R() * 3)]); } }

@@ -89,7 +89,9 @@ CUSTOM_MODELS: {
 },
 ```
 
-   Id mobil: `pixel`, `vespera`, `rondo`, `kitsune`, `bravado`, `hayate`, `orion`, `spectre`, `nebula`.
+   Id mobil: `pixel`, `vespera`, `rondo`, `kitsune`, `bravado`, `hayate`, `orion`, `spectre`, `nebula`, `semut`, `lawas`, `kubus`, `griya`, `rimba`, `klasik`, `jade`. `orion26` dan `arus` sudah memakai model `.glb`.
+
+   Di `CUSTOM_MODELS` sudah ada baris `arus` dan `orion26`. **Tambahkan** baris baru di bawahnya, jangan menghapus keduanya.
 3. Jalankan game lewat **`jalankan-game.bat`** (browser memblokir pemuatan file model jika `index.html` dibuka langsung dengan klik dua kali).
 4. Mobil tersebut di dealer, garasi, jalan, dan balapan akan memakai model barumu.
 

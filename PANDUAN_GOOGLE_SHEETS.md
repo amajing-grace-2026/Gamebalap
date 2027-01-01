@@ -69,8 +69,8 @@ SHEETS_URL: "https://script.google.com/macros/s/AKfycb.................../exec",
 ```
 
 3. Simpan, lalu muat ulang (refresh) game.
-4. Di layar login sekarang tertulis **Database: Google Sheets (online)**.
-5. Klik tab **DAFTAR**, buat akun → cek Google Sheet: baris baru muncul di sheet `Users`. 🎉
+4. Di layar awal klik **MASUK** atau **DAFTAR**. Di sana sekarang tertulis **Database: Google Sheets (online)**.
+5. Buat akun lewat **DAFTAR** → cek Google Sheet: baris baru muncul di sheet `Users`. 🎉
 
 Setiap kali pemain membeli mobil, upgrade, mengecat, atau menyelesaikan balapan, progres otomatis tersimpan (kolom `money`, `rep`, `wins`, `races`, `car`, dan `data` ikut diperbarui). Papan peringkat di game diambil dari sheet ini.
 

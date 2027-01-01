@@ -22,15 +22,15 @@ Browser yang disarankan: Chrome / Edge / Firefox terbaru. Bisa juga di HP (kontr
 
 | Fitur | Keterangan |
 |---|---|
-| Kota terbuka Malang | Jalan, tikungan & tanjakan mengikuti peta asli (OpenStreetMap). Kawasan rinci: Cyber Mall, Jl. Dieng, Jl. Langsep, Jl. Ijen, Simpang Balapan, dan Jl. Kawi (sampai Kawi timur) |
-| Lampu lalu lintas | Di setiap simpang 3/4 arah; mobil lalu lintas berhenti saat merah. Lalu lintas lebih ramai dan selalu berada di sekitar pemain |
+| Kota terbuka Malang | Jalan, tikungan & tanjakan mengikuti peta asli (OpenStreetMap). Kawasan rinci: Cyber Mall, Jl. Dieng, Jl. Langsep, Jl. Ijen, Simpang Balapan, Jl. Kawi, Jl. Arif Rahman Hakim, Jl. Merdeka, Kayutangan, Jembatan Suhat, dan perempatan Tidar |
+| Lampu lalu lintas | Perempatan Tidar: lampu menyala bergantian dan kendaraan lain berhenti saat merah. Lampu di simpang lain hanya hiasan |
 | Keluar Game | Menu jeda: **Simpan & ke Menu Awal** (kembali ke layar login) atau **Keluar Game** (simpan, matikan suara & server lokal, tutup tab). Suara otomatis berhenti saat tab ditutup/diminimalkan |
 | Grafis realistis | Pilihan suasana **Senja / Siang / Malam**, bayangan matahari, pantulan cat clearcoat, bloom cahaya, blur kecepatan, pegunungan di cakrawala |
 | 4 mode balap | **Sirkuit** (multi-putaran), **Sprint** (A→B), **Drift** (skor + pengali rantai), **Drag** (transmisi manual, start & oper gigi sempurna) |
 | Event 4 tier | Sprint, sirkuit, drift, dan drag di jalan-jalan Malang. Event baru terbuka dengan **REP** |
 | AI lawan | Mengikuti lintasan, mengerem sebelum tikungan, pindah lajur, pakai nitro, *rubber band* ringan |
 | Jalur balap tertutup | Cabang jalan yang tidak dipakai otomatis diblokir barikade |
-| 9 mobil orisinal | Kelas D → S (Kogane Pixel, Vespera GT-1, … Nebula X-9), beli di **Dealer**, jual kembali |
+| 18 mobil orisinal | Kelas E → S (Semut 800, Rondo Lawas, … Nebula X-9), beli di **Dealer**, jual kembali |
 | 7 upgrade performa | Mesin, Turbo, Nitro, Ban, Suspensi, Bobot, Transmisi — 3 level masing-masing |
 | Modifikasi tampilan | Cat (16 + warna bebas), finishing (glossy/metalik/mutiara/doff/krom), velg, neon bawah, spoiler, body kit, vinyl, kaca film |
 | Studio Desain | Gambar livery sendiri di garasi (kuas, garis, bentuk, teks, stiker, impor PNG/JPG) dengan pratinjau 3D langsung; bisa juga memakai model 3D .glb sendiri. Lihat **[PANDUAN_DESAIN_MOBIL.md](PANDUAN_DESAIN_MOBIL.md)** |
