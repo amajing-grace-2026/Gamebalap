@@ -423,12 +423,13 @@ const Nyata = {
     const seg = (a, b, i, j, t0, t1) => { const k = Math.floor(a[0] / S) * 1000 + Math.floor(a[2] / S); let L = cells.get(k); if (!L) cells.set(k, (L = [])); L.push(...a, ...b); (L.i || (L.i = [])).push(i, j, i, j); (L.u || (L.u = [])).push(t0, t1); };
     W.D.roads.forEach((r) => {
       if (r.stub || r.rb || r.jbt || r.w < 6) return;
-      const ch = r.chain, run = []; let acc = 30;
+      for (const sd of r.bahu ? [1, -1] : [1]) { const ch = r.chain, run = []; let acc = 30; // jalan pertokoan: kabel di kedua sisi
       for (let k = 1; k < ch.length - 1; k++) {
-        const a = P[ch[k - 1]], p = P[ch[k]], b = P[ch[k + 1]]; acc += Math.hypot(p[0] - a[0], p[2] - a[2]); if (acc < 36) continue;
+        const a = P[ch[k - 1]], p = P[ch[k]], b = P[ch[k + 1]]; if (sd < 0 && !Nyata.TokoIT.kena(r, p[2])) { run.push(null); continue; } acc += Math.hypot(p[0] - a[0], p[2] - a[2]); if (acc < 36) continue;
         let tx = b[0] - a[0], tz = b[2] - a[2]; const L = Math.hypot(tx, tz) || 1; tx /= L; tz /= L;
-        const o = r.w / 2 + (r.ijen ? 7.1 : 1.95) + (r.mrd ? Nyata.Merdeka.lebih(p[0], p[2]) : 0), x = p[0] + tz * o, z = p[2] - tx * o; // sisi kiri arah data (= trotoar luar untuk jalan satu arah)
-        if (Nyata.Dieng.cut(x, z) || W._otherRoad(x, z, r) || W._otherRoad(p[0] + tz * (o + 4), p[2] - tx * (o + 4), r)) { run.push(null); continue; }
+        const o = sd * (r.w / 2 + (r.ijen ? 7.1 : 1.95) + (r.mrd ? Nyata.Merdeka.lebih(p[0], p[2]) : 0)), x = p[0] + tz * o, z = p[2] - tx * o; // sisi kiri arah data (= trotoar luar untuk jalan satu arah)
+        if (Nyata.TokoIT.depan(x, z)) continue; // digeser: tidak menutupi muka toko
+        if (Nyata.Dieng.cut(x, z) || W._otherRoad(x, z, r) || W._otherRoad(p[0] + tz * (o + 4 * sd), p[2] - tx * (o + 4 * sd), r)) { run.push(null); continue; }
         acc = 0; const q = { x, y: p[1], z, tx, tz, n: poles.length }; run.push(q); poles.push(q);
       }
       for (let i = 0; i + 1 < run.length; i++) {
@@ -437,7 +438,7 @@ const Nyata = {
           let pr = null;
           for (let j = 0; j <= 6; j++) { const t = j / 6, c = [a.x + (b.x - a.x) * t + a.tz * off, a.y + (b.y - a.y) * t + h - sag * 4 * t * (1 - t), a.z + (b.z - a.z) * t - a.tx * off]; if (pr) seg(pr, c, a.n, b.n, (j - 1) / 6, t); pr = c; }
         });
-      }
+      } }
     });
     poles.forEach((o) => { const b = W.batang(o.x, o.z, 0.17, 'tiang', 'listrik'); if (b) b.kabel = o.n; });
     W._kabel = { petak: [], f: new Float32Array(poles.length), y: poles.map((o) => o.y) };

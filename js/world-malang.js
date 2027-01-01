@@ -24,14 +24,14 @@ const MalangWorld = {
     Nyata.Langsep.prep(this); yield; // Jl. Raya Langsep
     Nyata.Ijen.prep(this); yield; // bulevar Jl. Besar Ijen
     Nyata.Balapan.prep(this); yield; // Simpang Balapan
-    Nyata.Kawi.prep(this); yield; Nyata.KawiT.prep(this); yield; Nyata.Hakim.prep(this); yield; Nyata.Merdeka.prep(this); yield; Nyata.Kayutangan.prep(this); yield; yield* Nyata.Suhat.prep(this); yield; Nyata.Tidar.prep(this); yield; // Jl. Kawi, Jl. Arif Rahman Hakim, Jl. Merdeka, Jl. Basuki Rahmat
+    Nyata.Kawi.prep(this); yield; Nyata.KawiT.prep(this); yield; Nyata.Hakim.prep(this); yield; Nyata.Merdeka.prep(this); yield; Nyata.Kayutangan.prep(this); yield; yield* Nyata.Suhat.prep(this); yield; Nyata.Tidar.prep(this); yield; Nyata.TokoIT.prep(this); yield; // Jl. Kawi, Jl. Arif Rahman Hakim, Jl. Merdeka, Jl. Basuki Rahmat
     this._prepTerrain(); yield;
     this._prepRoads(); yield;
     this._customIjen(); yield;
     if (Nyata.Cyber.on) {
       this.clears = (this.clears || []).concat(Nyata.Cyber.clears);
       let B = this.extraBoxes || [];
-      for (const k of ['Cyber', 'Dieng', 'Langsep', 'Ijen', 'Balapan', 'Kawi', 'KawiT', 'Hakim', 'Merdeka', 'Kayutangan', 'Suhat', 'Tidar']) { B = B.concat(Nyata[k].boxes()); yield; }
+      for (const k of ['Cyber', 'Dieng', 'Langsep', 'Ijen', 'Balapan', 'Kawi', 'KawiT', 'Hakim', 'Merdeka', 'Kayutangan', 'Suhat', 'Tidar', 'TokoIT']) { B = B.concat(Nyata[k].boxes()); yield; }
       this.extraBoxes = B;
     }
     this._prepAlun(); yield;
@@ -114,7 +114,7 @@ const MalangWorld = {
     const add = (ax, ay, az, bx, by, bz, hw, road, lift) => {
       const s = { ax, ay, az, bx, by, bz, hw, road, lift };
       this.segs.push(s);
-      const r = hw < 0 ? 8 : hw + 3; // + trotoar (hw < 0 = taman median)
+      const r = hw < 0 ? 8 : hw + (road && road.bahu ? 6 : 3); // + trotoar (hw < 0 = taman median)
       const i0 = Math.floor((Math.min(ax, bx) - r) / C), i1 = Math.floor((Math.max(ax, bx) + r) / C);
       const j0 = Math.floor((Math.min(az, bz) - r) / C), j1 = Math.floor((Math.max(az, bz) + r) / C);
       for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
@@ -176,7 +176,7 @@ const MalangWorld = {
         const d2 = px * px + pz * pz, lim = s.hw + 0.4;
         if (d2 > lim * lim) {
           const wl = s.hw + (s.walk || 0);
-          if (s.walk && d2 < wl * wl) { const wy = s.ay + (s.by - s.ay) * t + 0.21; if (dl) walkY = Math.max(walkY, wy); else wu = Math.max(wu, wy); }
+          if (s.walk && d2 < wl * wl) { const wy = s.ay + (s.by - s.ay) * t + (s.bahu ? 0.05 : 0.21); if (dl) walkY = Math.max(walkY, wy); else wu = Math.max(wu, wy); }
           continue;
         }
         const y = s.ay + (s.by - s.ay) * t + s.lift;
@@ -280,7 +280,7 @@ const MalangWorld = {
   keepB(i) {
     const K = this._keep; if (K[i]) return K[i] === 1;
     const F = this.bld, o = i * 9;
-    K[i] = this._cleared(F[o], F[o + 2], Math.max(F[o + 3], F[o + 4]) / 2) || this._boxOnRoad(this._kotak(i)) ? 2 : 1;
+    K[i] = this._cleared(F[o], F[o + 2], Math.max(F[o + 3], F[o + 4]) / 2) || (i >= this.nB && Nyata.TokoIT.on && Nyata.TokoIT._kena(F[o], F[o + 2], F[o + 3], F[o + 4], F[o + 6])) || this._boxOnRoad(this._kotak(i)) ? 2 : 1;
     return K[i] === 1;
   },
   // Ijen Computer di Jl. Ijen, di seberang taman Simpang Balapan; Indomaret di sebelah utaranya
@@ -723,7 +723,7 @@ const MalangWorld = {
           const st = (k, f) => {
             const a = P[ch[k]], b = P[ch[Math.min(n - 1, k + 1)]], u = nrm(k), w = nrm(Math.min(n - 1, k + 1)); let nx = u[0] + (w[0] - u[0]) * f, nz = u[1] + (w[1] - u[1]) * f; const L = Math.hypot(nx, nz) || 1; nx *= sd / L; nz *= sd / L;
             const p = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f], X = (o) => p[0] + nx * (hw + o), Z = (o) => p[2] + nz * (hw + o);
-            const ok = !this._otherRoad(X(0.5), Z(0.5), r) && !this._otherRoad(X(SW), Z(SW), r) && !this._otherRoad(X(SW / 2), Z(SW / 2), r) && !Dg.cut(X(0.5), Z(0.5)) && !(r.mrd && Nyata.Merdeka.cut(X(0.5), Z(0.5)));
+            const ok = !Nyata.TokoIT.kena(r, p[2]) && !this._otherRoad(X(0.5), Z(0.5), r) && !this._otherRoad(X(SW), Z(SW), r) && !this._otherRoad(X(SW / 2), Z(SW / 2), r) && !Dg.cut(X(0.5), Z(0.5)) && !(r.mrd && Nyata.Merdeka.cut(X(0.5), Z(0.5)));
             // jalur kembar: sela di antara dua arah = median tanah berpohon, bukan trotoar
             let gap = 0; if (ok) for (let g = SW + 0.4; g < 9 && !gap; g += 0.6) if (this._otherRoad(X(g), Z(g), r)) gap = g;
             // ujung median membulat: sisakan ruang untuk lengkungannya
@@ -877,7 +877,7 @@ const MalangWorld = {
     Nyata.Cyber.build(this, scene, dark, shadows, night); yield;
     Nyata.Dieng.build(this, scene, dark, shadows, night, tint); yield;
     Nyata.Langsep.build(this, scene, dark, shadows, night, tint); yield;
-    Nyata.Ijen.build(this, scene, dark, shadows, night, tint); yield; Nyata.Balapan.build(this, scene, dark, shadows, night, tint); yield; Nyata.Kawi.build(this, scene, dark, shadows, night, tint); yield; Nyata.KawiT.build(this, scene, dark, shadows, night, tint); yield; Nyata.Hakim.build(this, scene, dark, shadows, night, tint); yield; Nyata.Merdeka.build(this, scene, dark, shadows, night, tint); yield; Nyata.Kayutangan.build(this, scene, dark, shadows, night, tint); yield; Nyata.Tidar.build(this, scene, dark, shadows, night, tint); yield; yield* Nyata.Suhat.build(this, scene, dark, shadows, night); yield;
+    Nyata.Ijen.build(this, scene, dark, shadows, night, tint); yield; Nyata.Balapan.build(this, scene, dark, shadows, night, tint); yield; Nyata.Kawi.build(this, scene, dark, shadows, night, tint); yield; Nyata.KawiT.build(this, scene, dark, shadows, night, tint); yield; Nyata.Hakim.build(this, scene, dark, shadows, night, tint); yield; Nyata.Merdeka.build(this, scene, dark, shadows, night, tint); yield; Nyata.Kayutangan.build(this, scene, dark, shadows, night, tint); yield; Nyata.Tidar.build(this, scene, dark, shadows, night, tint); yield; Nyata.TokoIT.build(this, scene, dark, shadows, night, tint); yield; yield* Nyata.Suhat.build(this, scene, dark, shadows, night); yield;
 
     yield;
     // ---- landmark (sementara kotak + papan nama; detail menyusul dari foto)
@@ -1028,6 +1028,7 @@ const MalangWorld = {
         const ls = { k, ch, p, tx, tz, nx: -tz * side, nz: tx * side, hw: r.w / 2 };
         if (Nyata.Balapan.dalam(p[0] + ls.nx * (ls.hw + 0.9), p[2] + ls.nz * (ls.hw + 0.9), 1)) { ls.nx = -ls.nx; ls.nz = -ls.nz; if (Nyata.Balapan.dalam(p[0] + ls.nx * (ls.hw + 0.9), p[2] + ls.nz * (ls.hw + 0.9), 1)) continue; } // jangan berdiri di pelataran aspal
         const hal = (q) => this._otherRoad(p[0] + q.nx * (q.hw + 0.9), p[2] + q.nz * (q.hw + 0.9), r); if (hal(ls)) { ls.nx = -ls.nx; ls.nz = -ls.nz; if (hal(ls)) continue; } // jangan berdiri di jalan lain
+        if (Nyata.TokoIT.depan(p[0] + ls.nx * (ls.hw + 0.9), p[2] + ls.nz * (ls.hw + 0.9))) { acc = 30; side = -side; continue; }
         if (r.mrd && Nyata.Merdeka.cut(p[0] + ls.nx * (ls.hw + 0.9), p[2] + ls.nz * (ls.hw + 0.9))) { ls.nx = -ls.nx; ls.nz = -ls.nz; } // lajur lambat Jl. Merdeka Utara
         spots.push(ls);
       }

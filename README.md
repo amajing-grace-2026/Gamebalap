@@ -22,7 +22,7 @@ Browser yang disarankan: Chrome / Edge / Firefox terbaru. Bisa juga di HP (kontr
 
 | Fitur | Keterangan |
 |---|---|
-| Kota terbuka Malang | Jalan, tikungan & tanjakan mengikuti peta asli (OpenStreetMap). Kawasan rinci: Cyber Mall, Jl. Dieng, Jl. Langsep, Jl. Ijen, Simpang Balapan, Jl. Kawi, Jl. Arif Rahman Hakim, Jl. Merdeka, Kayutangan, Jembatan Suhat, dan perempatan Tidar |
+| Kota terbuka Malang | Jalan, tikungan & tanjakan mengikuti peta asli (OpenStreetMap). Kawasan rinci: koridor toko komputer (Jl. Galunggung, Bendungan Sutami, Sumbersari, Gajayana, MT. Haryono, Panjaitan), Cyber Mall, Jl. Dieng, Jl. Langsep, Jl. Ijen, Simpang Balapan, Jl. Kawi, Jl. Arif Rahman Hakim, Jl. Merdeka, Kayutangan, Jembatan Suhat, dan perempatan Tidar |
 | Lampu lalu lintas | Perempatan Tidar: lampu menyala bergantian dan kendaraan lain berhenti saat merah. Lampu di simpang lain hanya hiasan |
 | Keluar Game | Menu jeda: **Simpan & ke Menu Awal** (kembali ke layar login) atau **Keluar Game** (simpan, matikan suara & server lokal, tutup tab). Suara otomatis berhenti saat tab ditutup/diminimalkan |
 | Grafis realistis | Pilihan suasana **Senja / Siang / Malam**, bayangan matahari, pantulan cat clearcoat, bloom cahaya, blur kecepatan, pegunungan di cakrawala |

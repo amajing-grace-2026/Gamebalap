@@ -26,7 +26,7 @@ Nyata.Kota = {
     for (let i = 0; i < L.length; i++) { const b = L[i]; if (b.id === kecuali && b.id >= 0) continue; const dx = x - b.x, dz = z - b.z; if (b.r) { if (Math.hypot(dx, dz) < b.r + m) return true; continue; } if (Math.abs(dx * b.c - dz * b.s) < b.hw + m && Math.abs(dx * b.s + dz * b.c) < b.hd + m) return true; }
     return false;
   },
-  bebas(x, z, m, k) { return !Nyata.Tidar.petak(x, z) && !this.ruas(x, z, m) && !this.gedung(x, z, m, k); },
+  bebas(x, z, m, k) { return !Nyata.Tidar.petak(x, z) && !Nyata.TokoIT.petak(x, z) && !this.ruas(x, z, m) && !this.gedung(x, z, m, k); },
 
   // ---------------------------------------------------------------- rancangan satu bangunan; hasilnya tetap sama setiap kali
   hias(k) {
@@ -50,7 +50,7 @@ Nyata.Kota = {
     const R = U.rng(k * 31 + 17), luas = w * d, utama = !!(best.r.road && best.r.road.w >= 6), jalan = utama ? (best.r.walk > 0 ? Math.min(best.r.walk, 2.4) : 0.4) : 0.25;
     const B = Object.assign(best, { k, utama, jalan, a: [best.nz, -best.nx] }), yF = W.terrainH(best.cx, best.cz), atas = F[o + 1] + F[o + 5];
     B.y = Math.min(yF, atas - 2.6); B.H = atas - B.y; B.tinggi = F[o + 5]; B.benih = k * 131 + 5;
-    B.jenis = luas > 420 || F[o + 5] > 12 ? 'besar' : (F[o + 8] && F[o + 5] >= 4) || (utama && best.g < 13 && R() < 0.62) || (!utama && best.g < 7 && R() < 0.1) ? 'toko' : 'rumah';
+    B.jenis = luas > 420 || F[o + 5] > 12 ? 'besar' : (F[o + 8] && F[o + 5] >= 4) || (utama && best.g < 13 && (R() < 0.62 || best.r.bahu)) || (!utama && best.g < 7 && R() < 0.1) ? 'toko' : 'rumah';
     const P = B.P = (u, q) => [B.cx + B.a[0] * u + B.nx * q, B.cz + B.a[1] * u + B.nz * q], hw = B.w / 2, dep = B.g - jalan; // dep = ruang antara muka bangunan & tepi trotoar
     B.dep = dep;
     // ---- papan nama asli dari peta sudah ada di muka ini?
@@ -384,7 +384,7 @@ Nyata.Kota = {
   _lewat: /Langsep|Dieng|Ijen|Kawi|Hakim|Merdeka|Basuki|Simpang Balapan/i,
   peneduh() {
     const W = this.W, D = W.D, P = D.pts, cells = new Map(), S = W.TILE;
-    D.roads.forEach((r, n) => { if (r.hid || r.stub || r.rb || r.ijen || r.kawi || r.polos || r.bal || r.mrd || r.w < 6 || this._lewat.test(r.name || '')) return; const ch = r.chain, R = U.rng(n * 17 + 3); if (r.jbt) return; [1, -1].forEach((sd) => { let acc = R() * 10; for (let k = 1; k + 1 < ch.length; k++) { const a = P[ch[k - 1]], p = P[ch[k]], b = P[ch[k + 1]]; acc += Math.hypot(p[0] - a[0], p[2] - a[2]); if (acc < 13 + R() * 6) continue; const l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, o = r.w / 2 + W.SW + 0.55, x = p[0] - (b[2] - a[2]) / l * o * sd, z = p[2] + (b[0] - a[0]) / l * o * sd; acc = 0; const key = Math.floor(x / S) + ',' + Math.floor(z / S); let L = cells.get(key); if (!L) cells.set(key, (L = [])); L.push([x, z, 0.62 + R() * 0.72, -(b[2] - a[2]) / l * sd, (b[0] - a[0]) / l * sd, R()]); } }); });
+    D.roads.forEach((r, n) => { if (r.hid || r.stub || r.rb || (r.bahu && !r.bahuZ) || r.ijen || r.kawi || r.polos || r.bal || r.mrd || r.w < 6 || this._lewat.test(r.name || '')) return; const ch = r.chain, R = U.rng(n * 17 + 3); if (r.jbt) return; [1, -1].forEach((sd) => { let acc = R() * 10; for (let k = 1; k + 1 < ch.length; k++) { const a = P[ch[k - 1]], p = P[ch[k]], b = P[ch[k + 1]]; acc += Math.hypot(p[0] - a[0], p[2] - a[2]); if (acc < 13 + R() * 6) continue; const l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1, o = r.w / 2 + W.SW + 0.55, x = p[0] - (b[2] - a[2]) / l * o * sd, z = p[2] + (b[0] - a[0]) / l * o * sd; acc = 0; if (Nyata.TokoIT.kena(r, z)) continue; const key = Math.floor(x / S) + ',' + Math.floor(z / S); let L = cells.get(key); if (!L) cells.set(key, (L = [])); L.push([x, z, 0.62 + R() * 0.72, -(b[2] - a[2]) / l * sd, (b[0] - a[0]) / l * sd, R()]); } }); });
     const self = this; cells.forEach((L, key) => W._petakDi(key).push(function* () { const T = [], B = []; for (const t of L) {
       // lahan kosong di belakang trotoar: baris kedua pohon + semak
       if ([3, 6, 9].every((o) => self.bebas(t[0] + t[3] * o, t[1] + t[4] * o, 0.6))) { const r = t[5], o = 3.2 + r * 5, e = (r * 7 % 1 - 0.5) * 6; if (r < 0.75) T.push([t[0] + t[3] * o - t[4] * e, t[1] + t[4] * o + t[3] * e, 0.8 + (r * 13 % 1) * 0.6]); for (let i = 0; i < 5; i++) { const u = (i - 2) * 1.25, q = 1.1 + (r * (i + 3) * 5 % 1) * 0.5, x = t[0] + t[3] * q - t[4] * u, z = t[1] + t[4] * q + t[3] * u; if (self.bebas(x, z, 0.5)) B.push([x, z, 0.55 + (r * (i + 2) * 11 % 1) * 0.45, r < 0.2 ? 1 : r < 0.4 ? 2 : 3]); } }
